@@ -9,7 +9,7 @@ Keyingi bosqichga tayyorlanayotganlar — Poydevorni bepul qurib, Option Start k
  where slug = 'optionlar-boshlovchilar-uchun';
 
 update public.courses set audience = '> Option asoslarini bilasiz — endi real hisobda, aniq qoidalar bilan savdo qilish vaqti.
-Bepul kursni tugatganlar — Bilimni amaliyotga o''tkazasiz: hisob ochasiz, option ruxsatini olasiz va birinchi strategiyalaringizni quriysiz.
+Bepul kursni tugatganlar — Bilimni amaliyotga o''tkazasiz: hisob ochasiz, option ruxsatini olasiz va birinchi strategiyalaringizni qurasiz.
 Real hisobda option savdosini boshlamoqchi bo''lganlar — Broker tanlashdan tortib bitim ochish va yopishgacha bosqichma-bosqich yo''l.
 Aksiyalari bor investorlar — Covered Call va Cash-Secured Put bilan portfeldan qo''shimcha daromad olish, Protective Put bilan uni himoyalashni o''rganasiz.
 Riskni nazorat qilmoqchi bo''lganlar — Har bir bitimdan oldin maksimal zararni bilasiz va butun portfelni greklar orqali boshqarasiz.'
