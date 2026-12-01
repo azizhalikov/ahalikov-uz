@@ -36,7 +36,8 @@ function render() {
     ? `${p.start_text} (${p.timezone === 'Asia/Tashkent' ? 'Toshkent vaqti' : esc(p.timezone)})` : (p.price_minor > 0 ? 'To\'lovdan keyin darhol' : 'Ro\'yxatdan o\'tgach darhol');
   const aud = lines(p.audience), out = lines(p.outcomes);
   // Narx hali qo'yilmagan, sotuvga chiqmagan kurs "Bepul" bo'lib ko'rinmasin
-  const priceText = p.price_minor === 0 && p.sale_status !== 'on_sale' ? 'Narxi tez orada' : p.price_text;
+  const unpriced = p.price_minor === 0 && p.sale_status !== 'on_sale';
+  const priceText = unpriced ? 'Narxi tez orada' : p.price_text;
   const firstFree = p.syllabus.flatMap((m) => m.items).find((i) => i.type === 'lesson' && i.free);
 
   root.innerHTML = `
@@ -61,7 +62,7 @@ function render() {
         <div class="price">${esc(priceText)}</div>
         <dl class="facts">
           <dt>Kirish muddati</dt><dd>${accessText}</dd>
-          <dt>Boshlanishi</dt><dd>${startText}</dd>
+          <dt>Boshlanishi</dt><dd>${unpriced ? 'Tez orada e\'lon qilinadi' : startText}</dd>
           ${p.access ? `<dt>Sizda ochiq</dt><dd>${p.access.expires_at ? esc(p.access.expires_text) + ' gacha' : 'Doimiy'}</dd>` : ''}
         </dl>
         ${ctaButton('btn-block')}
