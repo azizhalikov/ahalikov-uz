@@ -5,9 +5,9 @@
 <script>document.documentElement.classList.add('js')</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Aziz Halikov — Halol moliyaviy ta'lim | ahalikov.uz</title>
-<meta name="description" content="Aziz Halikov ta'lim platformasi: AQSh aksiyalari, portfel va risk menejmenti, uzoq muddatli investitsiya. 18 yillik tajriba, o'zbek tilida, risk birinchi o'rinda.">
+<meta name="description" content="Aziz Halikov ta'lim platformasi: option strategiyalari, statik savdo tizimlari va risk menejment. AQSh aksiyalari bozori, 18 yillik tajriba, o'zbek tilida.">
 <meta property="og:title" content="Aziz Halikov — Halol moliyaviy ta'lim">
-<meta property="og:description" content="AQSh aksiyalari, portfel va risk menejmenti bo'yicha tizimli ta'lim. O'zbek tilida.">
+<meta property="og:description" content="Option strategiyalari va statik tizimlar bo'yicha tizimli ta'lim. O'zbek tilida.">
 <meta property="og:url" content="https://ahalikov.uz">
 <meta property="og:image" content="https://ahalikov.uz/img/aziz-halikov.jpg">
 <meta name="theme-color" content="#0a1628">
@@ -97,6 +97,7 @@ section{padding:110px 0;position:relative}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:3rem}
 .course{background:linear-gradient(170deg,var(--navy-800),var(--navy-900));border:1px solid var(--line);border-radius:22px;padding:30px;display:flex;flex-direction:column;transition:transform .25s,border-color .25s}
 .course:hover{transform:translateY(-5px);border-color:rgba(212,168,67,.35)}
+.course.featured{border-color:rgba(212,168,67,.45);box-shadow:0 0 0 1px rgba(212,168,67,.15),0 18px 50px -20px rgba(212,168,67,.25)}
 .course .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
 .course .lvl{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .badge{font-size:.72rem;font-weight:600;padding:.3rem .7rem;border-radius:999px;background:rgba(62,207,142,.12);color:var(--green)}
@@ -217,9 +218,9 @@ footer a:hover{color:var(--gold)}
 <section class="hero">
   <div class="wrap">
     <div class="rv">
-      <span class="eyebrow">Halol moliyaviy ta'lim · O'zbek tilida</span>
-      <h1>Bozorda yutish emas, <em>to'g'ri o'ynashni</em> o'rganing.</h1>
-      <p class="lead">AQSh aksiyalari, portfel va risk menejmenti bo'yicha tizimli ta'lim. Signal sotish yo'q, "tez boyish" va'dalari yo'q — faqat matematika, backtest va 18 yillik amaliy tajriba.</p>
+      <span class="eyebrow">Option va statik tizimlar · O'zbek tilida</span>
+      <h1>Riski <em>oldindan hisoblangan</em> savdoni o'rganing.</h1>
+      <p class="lead">AQSh aksiyalari va optionlari bo'yicha tizimli ta'lim: maksimal zarari oldindan ma'lum option strategiyalari, qoidalari aniq statik tizimlar va risk menejment. "Tez boyish" va'dalari yo'q — faqat matematika, backtest va 18 yillik amaliy tajriba.</p>
       <div class="hero-cta">
         <a href="#kurslar" class="btn btn-gold">Kurslarni ko'rish
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -228,7 +229,7 @@ footer a:hover{color:var(--gold)}
       </div>
       <div class="stats">
         <div class="stat"><b>18 yil</b><span>bozorlardagi tajriba</span></div>
-        <div class="stat"><b>AQSh</b><span>aksiyalar bozori</span></div>
+        <div class="stat"><b>Option</b><span>riski cheklangan strategiyalar</span></div>
         <div class="stat"><b>100%</b><span>o'zbek tilida</span></div>
       </div>
     </div>
@@ -252,7 +253,7 @@ footer a:hover{color:var(--gold)}
     <div class="rv">
       <span class="eyebrow">Yondashuv</span>
       <h2>Biz qanday o'qitamiz</h2>
-      <p class="lead">Ko'p yillik tajriba bitta narsani ko'rsatdi: o'quvchi takrorlay olmaydigan usul — ishlamaydigan usul. Shuning uchun har bir dars quyidagi to'rt tamoyilga tayanadi.</p>
+      <p class="lead">Bozor qayerga borishini taxmin qilish shart emas. Har bir dars sizga matematik ustunlik bilan ishlashni o'rgatadigan to'rt tamoyilga tayanadi.</p>
     </div>
     <div class="grid-4">
       <div class="card rv">
@@ -286,24 +287,34 @@ footer a:hover{color:var(--gold)}
       <div>
         <span class="eyebrow">Kurslar</span>
         <h2>O'quv yo'nalishlari</h2>
-        <p class="lead">Boshlang'ichdan tizimli darajagacha. Har bir kurs amaliy topshiriqlar va risk hisob-kitoblari bilan.</p>
+        <p class="lead">Asosiy yo'nalish — option strategiyalari va statik tizimlar. Qolgan kurslar ularning poydevorini quradi. Har bir kurs amaliy topshiriqlar va risk hisob-kitoblari bilan.</p>
       </div>
       <a href="/kurs/?c=opsionlar-asoslari" class="btn btn-ghost">Platformani sinab ko'ring (demo) →</a>
     </div>
 
     <div class="grid-3">
-      <article class="course rv">
-        <div class="top"><span class="lvl">Boshlang'ich</span><span class="badge soon">Tez kunda</span></div>
-        <h3>AQSh aksiyalari asoslari</h3>
-        <p>Fond bozori qanday ishlaydi, broker hisobi, buyurtma turlari va birinchi to'g'ri qadamlar.</p>
+      <article class="course featured rv">
+        <div class="top"><span class="lvl">Asosiy yo'nalish</span><span class="badge soon">Tez kunda</span></div>
+        <h3>Option strategiyalari</h3>
+        <p>Maksimal zarari oldindan ma'lum strategiyalar: spreadlar, kombinatsiyalar va pozitsiyani boshqarish.</p>
         <ul>
-          <li>Birja, indekslar va sektorlar</li>
-          <li>Kompaniyani tahlil qilish asoslari</li>
-          <li>Buyurtma turlari va xarajatlar</li>
+          <li>Call, put va option narxi (greeklar)</li>
+          <li>Vertikal spreadlar va iron condor</li>
+          <li>Pozitsiya hajmi va chiqish qoidalari</li>
         </ul>
-        <div class="foot"><span>Modulli format</span><a href="/kurs/?c=aqsh-aksiyalari-asoslari">Batafsil →</a></div>
+        <div class="foot"><span>Riski cheklangan</span><a href="/kurs/?c=option-strategiyalari">Batafsil →</a></div>
       </article>
-
+      <article class="course featured rv">
+        <div class="top"><span class="lvl">Asosiy yo'nalish</span><span class="badge soon">Tez kunda</span></div>
+        <h3>Statik tizimlar va backtest</h3>
+        <p>Qoidalari qat'iy, tarixiy ma'lumotlarda sinab ko'rilgan va har kim bir xil bajaradigan savdo tizimlari.</p>
+        <ul>
+          <li>Statik va dinamik tizim farqi</li>
+          <li>Qoidalarni formallashtirish va backtest</li>
+          <li>Ijobiy kutilmani (+edge) baholash</li>
+        </ul>
+        <div class="foot"><span>AI vositalari bilan</span><a href="/kurs/?c=tizim-va-backtest">Batafsil →</a></div>
+      </article>
       <article class="course rv">
         <div class="top"><span class="lvl">O'rta daraja</span><span class="badge soon">Tez kunda</span></div>
         <h3>Portfel va risk menejmenti</h3>
@@ -315,7 +326,17 @@ footer a:hover{color:var(--gold)}
         </ul>
         <div class="foot"><span>Amaliy hisob-kitoblar</span><a href="/kurs/?c=portfel-va-risk">Batafsil →</a></div>
       </article>
-
+      <article class="course rv">
+        <div class="top"><span class="lvl">Boshlang'ich</span><span class="badge soon">Tez kunda</span></div>
+        <h3>AQSh aksiyalari asoslari</h3>
+        <p>Fond bozori qanday ishlaydi, broker hisobi, buyurtma turlari — optionlarga o'tishdan oldingi poydevor.</p>
+        <ul>
+          <li>Birja, indekslar va sektorlar</li>
+          <li>Broker hisobi va buyurtma turlari</li>
+          <li>Kompaniyani tahlil qilish asoslari</li>
+        </ul>
+        <div class="foot"><span>Modulli format</span><a href="/kurs/?c=aqsh-aksiyalari-asoslari">Batafsil →</a></div>
+      </article>
       <article class="course rv">
         <div class="top"><span class="lvl">Barcha darajalar</span><span class="badge soon">Tez kunda</span></div>
         <h3>Uzoq muddatli investitsiya</h3>
@@ -327,7 +348,6 @@ footer a:hover{color:var(--gold)}
         </ul>
         <div class="foot"><span>Bosqichma-bosqich</span><a href="/kurs/?c=uzoq-muddatli-investitsiya">Batafsil →</a></div>
       </article>
-
       <article class="course rv">
         <div class="top"><span class="lvl">O'rta daraja</span><span class="badge soon">Tez kunda</span></div>
         <h3>Kripto: spot va xavfsizlik</h3>
@@ -338,26 +358,6 @@ footer a:hover{color:var(--gold)}
           <li>Kripto portfeldagi ulush</li>
         </ul>
         <div class="foot"><span>Leveragesiz</span><a href="/kurs/?c=kripto-spot">Batafsil →</a></div>
-      </article>
-
-      <article class="course rv">
-        <div class="top"><span class="lvl">Tizimli daraja</span><span class="badge soon">Tez kunda</span></div>
-        <h3>Tizim qurish va backtest</h3>
-        <p>G'oyadan tekshirilgan tizimgacha: qoidalarni yozish, tarixiy sinov va natijani halol baholash.</p>
-        <ul>
-          <li>Qoidalarni formallashtirish</li>
-          <li>Backtest va optimallashtirish xatolari</li>
-          <li>Statik va dinamik tizimlar</li>
-        </ul>
-        <div class="foot"><span>AI vositalari bilan</span><a href="/kurs/?c=tizim-va-backtest">Batafsil →</a></div>
-      </article>
-
-      <article class="course mystery rv">
-        <div class="lock"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div>
-        <span class="lvl" style="color:var(--gold)">Maxfiy yo'nalish</span>
-        <h3 style="margin-top:.6rem">Yangi yo'nalish — tez orada</h3>
-        <p>Riski oldindan cheklangan yangi yondashuv ustida ishlayapmiz. Birinchi bo'lib bilish uchun ro'yxatdan o'ting.</p>
-        <a href="#royxat" class="btn btn-ghost" style="margin-top:auto">Xabardor bo'lish</a>
       </article>
     </div>
   </div>
@@ -396,12 +396,13 @@ footer a:hover{color:var(--gold)}
     </div>
     <div class="rv">
       <span class="eyebrow">Muallif haqida</span>
-      <h2>Yo'lni avval o'zi sinab, keyin boshlab boradigan ustoz</h2>
-      <p class="lead">18 yildan beri moliyaviy bozorlardaman va shu yillarda minglab treyderlarni tayyorladim. Ishimda bitta qoidaga amal qilaman: faqat raqamlar bilan isbotlangan narsani o'rgataman. Ma'lumotlar yuqori leverage va har kim o'zicha talqin qiladigan dinamik usullar ko'pchilik uchun uzoq muddatda natija bermasligini ko'rsatganda, sohada birinchilardan bo'lib yo'nalishni o'zgartirdim. Bugun o'quvchilarim bilan qoidalari aniq, backtest qilingan va riski oldindan hisoblangan tizimlar ustida ishlayman.</p>
+      <h2>18 yillik tajriba — bitta maqsad: sizni mustaqil treyder qilish</h2>
+      <p class="lead">Moliyaviy bozorlarda 18 yildan beri ishlayman va minglab treyderlarni tayyorlaganman. Bugun asosiy yo'nalishim — AQSh aksiyalari va optionlari bilan statik tizimlar: qoidalari aniq, tarixiy ma'lumotlarda sinab ko'rilgan va maksimal riski oldindan ma'lum bo'lgan yondashuvlar. O'zim ham aynan shu usullar bilan savdo qilaman.</p>
       <div class="timeline">
-        <div class="tl"><b>Forex va dinamik savdo</b><span>Ko'p yillik amaliyot, minglab o'quvchilar va katta auditoriya</span></div>
-        <div class="tl"><b>Strategik burilish</b><span>Ma'lumotlarga tayangan qat'iy qaror: o'quvchilar aniq takrorlay oladigan, ustunligi isbotlangan yondashuvga o'tish</span></div>
-        <div class="tl"><b>Statik tizimlar va AQSh aksiyalari</b><span>Qoidalari qat'iy, backtest qilingan tizimlar va risk menejment</span></div>
+        <div class="tl"><b>Option strategiyalari</b><span>Maksimal zarari oldindan ma'lum spreadlar va kombinatsiyalar</span></div>
+        <div class="tl"><b>Statik tizimlar</b><span>Qoidalari qat'iy, backtest qilingan, har kim bir xil bajaradigan tizimlar</span></div>
+        <div class="tl"><b>Risk menejment</b><span>Pozitsiya va portfel darajasida kapitalni himoya qilish</span></div>
+        <div class="tl"><b>Jonli amaliyot</b><span>Muallifning real hisobdagi savdolarini kuzatish va tahlil qilish</span></div>
       </div>
       <blockquote>"Bozor qayerga borishi muhim emas. Muhimi — sizda ijobiy ustunlik bormi va riskni boshqara olasizmi."</blockquote>
     </div>
@@ -417,7 +418,9 @@ footer a:hover{color:var(--gold)}
     </div>
     <div class="faq rv">
       <details><summary>Kurslar qachon boshlanadi?</summary><p>Dasturlar hozir tayyorlanmoqda. Ro'yxatdan o'tganlar boshlanish sanasi va shartlar haqida birinchi bo'lib xabar oladi.</p></details>
-      <details><summary>Boshlang'ich bilimsiz o'qisam bo'ladimi?</summary><p>Ha. "AQSh aksiyalari asoslari" kursi noldan boshlaydiganlar uchun mo'ljallangan.</p></details>
+      <details><summary>Option nima va u xavflimi?</summary><p>Option — aksiyani belgilangan narxda sotib olish yoki sotish huquqi. Noto'g'ri ishlatilsa, har qanday vosita kabi xavfli. Shuning uchun biz faqat maksimal zarari savdoga kirishdan oldin ma'lum bo'lgan strategiyalarni o'rgatamiz.</p></details>
+      <details><summary>Statik tizim nima?</summary><p>Qoidalari oldindan qat'iy belgilangan va vaziyatga qarab "o'zicha talqin" qilinmaydigan tizim. Uni har bir o'quvchi bir xil bajaradi va tarixiy ma'lumotlarda sinab ko'rish mumkin.</p></details>
+      <details><summary>Boshlang'ich bilimsiz o'qisam bo'ladimi?</summary><p>Ha. "AQSh aksiyalari asoslari" kursi noldan boshlaydiganlar uchun — optionlarga o'tishdan oldin poydevorni shu yerda qurasiz.</p></details>
       <details><summary>Siz savdo signallari berasizmi?</summary><p>Yo'q. Bu platforma — ta'lim uchun. Maqsadimiz sizni boshqa birovning signaliga bog'liq qilish emas, balki o'zingiz qaror qabul qila olishingizni ta'minlash.</p></details>
       <details><summary>Ilgari sizda o'qiganman. Qayta ta'lim haqiqatan bepulmi?</summary><p>Ha, barcha sobiq o'quvchilar uchun yangi dastur bepul. Ariza qoldiring — administrator siz bilan bog'lanadi.</p></details>
       <details><summary>Daromad kafolatlanadimi?</summary><p>Yo'q va hech kim kafolatlay olmaydi. Moliyaviy bozorlarda har doim zarar ko'rish ehtimoli bor. Biz riskni tushunish va boshqarishni o'rgatamiz.</p></details>
@@ -430,7 +433,7 @@ footer a:hover{color:var(--gold)}
   <div class="wrap rv">
     <span class="eyebrow">Ro'yxat</span>
     <h2>Birinchilardan bo'lib xabar oling</h2>
-    <p class="lead" style="margin-inline:auto">Kurslar ochilishi, qayta ta'lim guruhlari va yangi yo'nalish haqida birinchi bo'lib bilasiz.</p>
+    <p class="lead" style="margin-inline:auto">Option va statik tizimlar kurslari ochilishi hamda qayta ta'lim guruhlari haqida birinchi bo'lib bilasiz.</p>
     <form id="joinForm" onsubmit="return joinSubmit(event)">
       <input type="text" name="name" placeholder="Ismingiz" required autocomplete="name">
       <input type="tel" name="phone" placeholder="Telefon yoki Telegram" required>
