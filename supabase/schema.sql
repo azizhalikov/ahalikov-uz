@@ -338,6 +338,15 @@ drop policy if exists requal_admin on public.requal_applications;
 create policy requal_admin on public.requal_applications for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
+-- Jadval ruxsatlari (yangi Supabase loyihalarida avtomatik berilmasligi mumkin).
+-- Kim nimani ko'ra/o'zgartira olishini baribir yuqoridagi RLS qoidalari belgilaydi.
+grant usage on schema public to anon, authenticated;
+grant select on public.courses, public.lessons to anon;
+grant select, insert, update, delete on
+  public.profiles, public.courses, public.lessons, public.enrollments,
+  public.lesson_progress, public.waitlist, public.requal_applications
+  to authenticated;
+
 -- Funksiyalarga ruxsatlar
 revoke execute on function public.admin_stats() from public, anon;
 grant  execute on function public.admin_stats() to authenticated;
