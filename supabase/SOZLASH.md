@@ -33,16 +33,11 @@ va `www` → CNAME `azizhalikov.github.io`. Keyin GitHub → Settings → Pages 
 - **Supabase Auth SMTP** (ro'yxatdan o'tish tasdiqlash xati uchun shart — Supabase'ning o'z pochtasi faqat
   loyiha a'zolariga yuboradi): Authentication → Emails → SMTP Settings → host `smtp.resend.com`,
   port `465`, user `resend`, parol = Resend API key, sender `noreply@ahalikov.uz`.
-- **Bildirishnomalar worker'i**: `supabase/functions/email-worker` ni deploy qiling, Secrets'ga
-  `RESEND_API_KEY` va `EMAIL_FROM` qo'shing, so'ng SQL Editor'da (Vault'da service key bilan) har daqiqalik
-  chaqiruvni yoqing:
-  ```sql
-  select cron.schedule('ahalikov-email', '* * * * *', $$
-    select net.http_post(url := 'https://notnclejeygtfdvfjtql.supabase.co/functions/v1/email-worker',
-      headers := jsonb_build_object('Authorization', 'Bearer ' ||
-        (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')))
-  $$);
-  ```
+- **Bildirishnomalar** (to'lov, bitiruv, eslatmalar): `0004_email_pgnet.sql` — baza o'zi har daqiqada
+  (pg_cron → `jobs_tick()` → `send_emails_tick()`) pg_net orqali Resend API'ga yuboradi. Edge Function
+  kerak emas. Faqat Vault'ga kalit qo'shiladi: Project Settings → Vault → Add new secret,
+  nomi `resend_api_key`, qiymati = Resend API key. Yuboruvchi nomi: `app_settings.email_from`.
+  (`supabase/functions/email-worker` — muqobil variant, ishlatilmaydi.)
   Ulanmaguncha xatlar navbatda turadi (Admin → Sozlamalar → "Oxirgi xatlar") va ulangach takrorsiz yuboriladi.
   Email ishlamasa ham to'lov va kursga kirish kechikmaydi.
 
