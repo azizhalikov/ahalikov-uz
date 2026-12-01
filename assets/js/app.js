@@ -150,7 +150,7 @@ export async function signOut() {
   location.href = '/';
 }
 
-/** Ichki sahifalar uchun header. active: 'kabinet' | 'admin' | 'kurs' */
+/** Ichki sahifalar uchun header: "Mening kursim" + profil menyusi. active: 'kabinet' | 'admin' | 'profil' */
 export function renderHeader(profile, active = '') {
   const el = document.getElementById('appHeader');
   if (!el) return;
@@ -161,15 +161,79 @@ export function renderHeader(profile, active = '') {
         <span class="logo-mark">AH</span>
         <span>Aziz Halikov<small>TA'LIM PLATFORMASI</small></span>
       </a>
-      <nav class="app-nav">
-        <a href="/" class="hide-sm">Bosh sahifa</a>
-        <a href="/kabinet/" class="${active === 'kabinet' ? 'on' : ''}">Kabinet</a>
+      <nav class="app-nav" aria-label="Asosiy menyu">
+        <a href="/kabinet/" class="${active === 'kabinet' ? 'on' : ''}">Mening kursim</a>
         ${isAdmin ? `<a href="/admin/" class="${active === 'admin' ? 'on' : ''}">Admin</a>` : ''}
-        <span class="user-chip">${avatarHTML(profile)}<span class="nm">${esc(profile?.full_name || profile?.email || '')}</span></span>
-        <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">Chiqish</button>
+        <div class="menu">
+          <button class="user-chip menu-btn" type="button" aria-haspopup="true" aria-expanded="false" id="menuBtn">
+            ${avatarHTML(profile)}<span class="nm">${esc(firstName(profile))}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="menu-pop" role="menu" id="menuPop" hidden>
+            <div class="menu-head"><b>${esc(profile?.full_name || '')}</b><span>${esc(profile?.email || '')}</span></div>
+            <a role="menuitem" href="/profil/">Profil</a>
+            <a role="menuitem" href="/profil/#xaridlar">Xaridlar tarixi</a>
+            <a role="menuitem" href="/profil/#eslatmalar">Eslatmalar</a>
+            <a role="menuitem" href="${esc(SUPPORT_URL)}" target="_blank" rel="noopener">Yordam</a>
+            ${isAdmin ? '<a role="menuitem" href="/admin/#sozlamalar">Sozlamalar</a>' : ''}
+            <button role="menuitem" type="button" id="logoutBtn">Chiqish</button>
+          </div>
+        </div>
       </nav>
     </div>`;
+  const btn = document.getElementById('menuBtn'), pop = document.getElementById('menuPop');
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden)); if (!pop.hidden) pop.querySelector('a')?.focus(); };
+  document.addEventListener('click', (e) => { if (!pop.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { close(); btn.focus(); } });
   document.getElementById('logoutBtn').onclick = signOut;
+}
+
+export const SUPPORT_URL = 'https://t.me/azizhalikov';
+
+/** RPC chaqiruvi: xato bo'lsa Error (message — server kodi) tashlaydi. */
+export async function rpc(client, fn, args = {}) {
+  const { data, error } = await client.rpc(fn, args);
+  if (error) {
+    const e = new Error(error.message || 'rpc_error');
+    e.code = error.code;
+    throw e;
+  }
+  return data;
+}
+
+/** Server xato kodlarini o'quvchi tushunadigan matnga. */
+export function serverMsg(e) {
+  const m = String(e?.message || e || '');
+  const locked = m.match(/locked: (.*)$/);
+  if (locked) return locked[1];
+  const map = {
+    auth_required: 'Davom etish uchun tizimga kiring.',
+    checkout_unavailable: 'Bu kurs uchun onlayn to\'lov hali yoqilmagan.',
+    course_closed: 'Bu kursga yangi qabul yopiq.',
+    already_enrolled: 'Bu kurs sizda allaqachon ochiq.',
+    renewal_unavailable: 'Bu kurs uchun uzaytirish mavjud emas.',
+    not_free: 'Bu kurs pullik.',
+    already_submitted: 'Test allaqachon topshirilgan.',
+    forbidden: 'Bu amal uchun ruxsat yo\'q.',
+    reason_required: 'Sababni yozing.',
+  };
+  for (const k of Object.keys(map)) if (m.includes(k)) return map[k];
+  return errText(e);
+}
+
+export function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const pad = (x) => String(x).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+export function fmtDuration(sec) {
+  if (!sec) return '';
+  const m = Math.round(sec / 60);
+  if (m < 60) return `${Math.max(1, m)} daqiqa`;
+  return `${Math.floor(m / 60)} soat${m % 60 ? ' ' + (m % 60) + ' daqiqa' : ''}`;
 }
 
 /** YouTube / Vimeo / mp4 havolani xavfsiz embed HTML'ga aylantirish. */

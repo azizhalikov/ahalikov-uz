@@ -1,456 +1,788 @@
-import { requireUser, renderHeader, esc, avatarHTML, fmtDate, toast, errText } from './app.js';
+// Admin panel: Kurslar · O'quvchilar · Sotuvlar (+ Sozlamalar profil menyusida)
+import { requireUser, renderHeader, esc, avatarHTML, fmtDate, toast, errText, rpc, serverMsg, fmtDuration } from './app.js';
 
 const root = document.getElementById('root');
 let ctx, client;
-let tab = (location.hash.slice(1) || 'umumiy');
-const data = { users: [], courses: [], apps: [], enrollCount: {}, stats: null };
+const state = { courses: [] };
 
-const TABS = [
-  ['umumiy', 'Umumiy'],
-  ['foydalanuvchilar', 'Foydalanuvchilar'],
-  ['arizalar', 'Qayta ta\'lim arizalari'],
-  ['kurslar', 'Kurslar va darslar'],
-];
-const COURSE_STATUS = { draft: 'Qoralama (yashirin)', soon: 'Tez kunda', open: 'Ochiq', archived: 'Arxiv' };
-const SOURCE = { admin: 'Admin', requal: 'Qayta ta\'lim', purchase: 'Sotib olgan', gift: 'Sovg\'a' };
+const SALE = { draft: ['Qoralama', 'gray'], on_sale: ['Sotuvda', ''], closed: ['Qabul yopiq', 'soon'], archived: ['Arxiv', 'red'] };
+const ORDER = { pending: ['Kutilmoqda', 'soon'], paid: ['To\'langan', ''], failed: ['Muvaffaqiyatsiz', 'red'], canceled: ['Bekor', 'gray'],
+  refunded: ['Qaytarilgan', 'gray'], partially_refunded: ['Qisman qaytarilgan', 'soon'], disputed: ['Nizoli', 'red'] };
+const badge = (map, k) => `<span class="badge ${(map[k] || ['', 'gray'])[1]}">${esc((map[k] || [k])[0])}</span>`;
+const minorToInput = (m) => (m == null ? '' : String(Math.round(m / 100)));
+const inputToMinor = (v) => (v === '' || v == null ? null : Math.round(Number(String(v).replace(/\s/g, '')) * 100));
+const money = (m, cur) => (cur === 'UZS' ? `${Math.round(m / 100).toLocaleString('ru-RU').replace(/,/g, ' ')} so'm` : `$${(m / 100).toFixed(2)}`);
+const q = (sel, el = root) => el.querySelector(sel);
 
-// ---------- data ----------
-async function loadAll() {
-  const [stats, users, courses, apps, enr] = await Promise.all([
-    client.rpc('admin_stats'),
-    client.from('profiles').select('*').order('created_at', { ascending: false }).range(0, 4999),
-    client.from('courses').select('*').order('sort'),
-    client.from('requal_applications').select('*, profiles(full_name,email,avatar_url,phone,telegram_username)').order('created_at', { ascending: false }).range(0, 1999),
-    client.from('enrollments').select('course_id').eq('status', 'active').range(0, 9999),
-  ]);
-  for (const r of [stats, users, courses, apps, enr]) if (r.error) throw r.error;
-  data.stats = stats.data;
-  data.users = users.data;
-  data.courses = courses.data;
-  data.apps = apps.data;
-  data.enrollCount = {};
-  for (const e of enr.data) data.enrollCount[e.course_id] = (data.enrollCount[e.course_id] || 0) + 1;
+async function db(promise) {
+  const { data, error } = await promise;
+  if (error) { const e = new Error(error.message); e.code = error.code; throw e; }
+  return data;
 }
 
-// ---------- shell ----------
-function shell() {
-  const newApps = data.apps.filter((a) => a.status === 'new').length;
-  root.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:22px">
-      <div><span class="eyebrow">Boshqaruv paneli</span><h1 style="font-size:clamp(1.6rem,3vw,2.2rem);margin-top:.3rem">Admin</h1></div>
-      <button class="btn btn-ghost btn-sm" id="reloadBtn" type="button">↻ Yangilash</button>
-    </div>
-    <div class="tabs" role="tablist">
-      ${TABS.map(([k, v]) => `<button type="button" role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}">${v}${k === 'arizalar' && newApps ? `<span class="cnt">${newApps}</span>` : ''}</button>`).join('')}
-    </div>
-    <div id="pane"></div>`;
-  root.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; history.replaceState(null, '', '#' + tab); shell(); }));
-  document.getElementById('reloadBtn').onclick = refresh;
-  ({ umumiy: paneOverview, foydalanuvchilar: paneUsers, arizalar: paneApps, kurslar: paneCourses }[tab] || paneOverview)();
-}
-
-async function refresh() {
-  try {
-    await loadAll();
-    shell();
-    toast('Yangilandi', 'ok');
-  } catch (e) { toast(errText(e), 'err'); }
-}
-
-const pane = () => document.getElementById('pane');
-
-// ---------- overview ----------
-function paneOverview() {
-  const s = data.stats || {};
-  const wl = s.waitlist || {};
-  pane().innerHTML = `
-    <div class="stats">
-      <div class="stat"><b>${s.users ?? 0}</b><span>Jami foydalanuvchilar</span></div>
-      <div class="stat"><b>${s.users_today ?? 0}</b><span>Bugun qo'shilgan</span></div>
-      <div class="stat"><b>${s.users_week ?? 0}</b><span>Oxirgi 7 kunda</span></div>
-      <div class="stat"><b>${s.with_phone ?? 0}</b><span>Telefon qoldirgan</span></div>
-      <div class="stat"><b style="color:var(--gold)">${s.requal_new ?? 0}</b><span>Yangi arizalar</span></div>
-      <div class="stat"><b>${s.former ?? 0}</b><span>Tasdiqlangan sobiq o'quvchi</span></div>
-      <div class="stat"><b>${s.enrollments ?? 0}</b><span>Faol kurs yozilishlari</span></div>
-    </div>
-    <div class="panel" style="margin-top:22px">
-      <h2>Qiziqish — "Xabar berish" ro'yxati</h2>
-      <p class="sub">Har bir yo'nalish ochilishini kutayotganlar soni.</p>
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Kurs</th><th>Holat</th><th>Kutayotganlar</th><th>Yozilganlar</th></tr></thead>
-        <tbody>${data.courses.map((c) => `<tr><td>${esc(c.title)}</td><td>${statusBadge(c.status)}</td><td>${wl[c.slug] ? `<button class="btn btn-ghost btn-sm" type="button" data-wlc="${c.id}"><b>${wl[c.slug]}</b> — ro'yxat</button>` : '0'}</td><td>${data.enrollCount[c.id] || 0}</td></tr>`).join('')}</tbody>
-      </table></div>
-    </div>`;
-  pane().querySelectorAll('[data-wlc]').forEach((b) => (b.onclick = () => openWaitlist(b.dataset.wlc)));
-}
-
-async function openWaitlist(courseId) {
-  const course = data.courses.find((c) => c.id === courseId);
-  const { el, close } = openModal('<div class="loader"><div class="spin"></div></div>');
-  const { data: rows, error } = await client.from('waitlist')
-    .select('created_at, profiles(full_name,email,phone,telegram_username)')
-    .eq('course_id', courseId).order('created_at', { ascending: false }).range(0, 4999);
-  if (error) { close(); return toast(errText(error), 'err'); }
-  const list = rows.map((r) => ({ ...(r.profiles || {}), created_at: r.created_at }));
-  el.innerHTML = `
-    <button class="x" type="button" aria-label="Yopish">×</button>
-    <h3>${esc(course.title)}</h3>
-    <p class="muted" style="font-size:.88rem;margin-bottom:14px">Ochilishini kutayotganlar: <b>${list.length}</b> ta</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-      <button class="btn btn-gold btn-sm" id="copyEmails" type="button">📋 Emaillarni nusxalash</button>
-      <button class="btn btn-ghost btn-sm" id="wlCsv" type="button">⬇ CSV</button>
-    </div>
-    ${list.map((u) => `<div class="list-row"><span><b>${esc(u.full_name || '—')}</b> <span class="muted" style="font-size:.84rem">${esc(u.email)}${u.phone ? ' · ' + esc(u.phone) : ''}${u.telegram_username ? ' · @' + esc(u.telegram_username) : ''}</span></span><span class="muted" style="font-size:.8rem;white-space:nowrap">${fmtDate(u.created_at)}</span></div>`).join('') || '<div class="empty">Hali hech kim yo\'q</div>'}`;
-  el.querySelector('.x').onclick = close;
-  el.querySelector('#copyEmails').onclick = async () => {
-    const txt = list.map((u) => u.email).filter(Boolean).join(', ');
-    try { await navigator.clipboard.writeText(txt); toast(`${list.length} ta email nusxalandi`, 'ok'); }
-    catch (_) { toast('Nusxalab bo\'lmadi — CSV\'dan foydalaning', 'err'); }
-  };
-  el.querySelector('#wlCsv').onclick = () => downloadCSV(
-    [['Ism', 'Email', 'Telefon', 'Telegram', 'Sana'], ...list.map((u) => [u.full_name, u.email, u.phone, u.telegram_username ? '@' + u.telegram_username : '', fmtDate(u.created_at, true)])],
-    `kutayotganlar-${course.slug}`);
-}
-
-function statusBadge(st) {
-  const cls = { open: '', soon: 'soon', draft: 'gray', archived: 'red' }[st] ?? 'gray';
-  return `<span class="badge ${cls}">${esc(COURSE_STATUS[st] || st)}</span>`;
-}
-
-// ---------- users ----------
-let userQuery = '';
-function paneUsers() {
-  pane().innerHTML = `
-    <div class="toolbar">
-      <input class="input" id="uq" placeholder="Qidirish: ism, email, telefon, telegram" value="${esc(userQuery)}">
-      <span class="muted" id="ucount" style="font-size:.88rem"></span>
-      <button class="btn btn-ghost btn-sm" id="csvBtn" type="button" style="margin-left:auto">⬇ CSV yuklab olish</button>
-    </div>
-    <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>Foydalanuvchi</th><th>Telefon</th><th>Telegram</th><th>Qo'shilgan</th><th>Belgilar</th></tr></thead>
-      <tbody id="ubody"></tbody>
-    </table></div>`;
-  const q = document.getElementById('uq');
-  q.oninput = () => { userQuery = q.value; drawUsers(); };
-  document.getElementById('csvBtn').onclick = exportCSV;
-  drawUsers();
-}
-
-function filteredUsers() {
-  const q = userQuery.trim().toLowerCase();
-  if (!q) return data.users;
-  return data.users.filter((u) => [u.full_name, u.email, u.phone, u.telegram_username].some((v) => (v || '').toLowerCase().includes(q)));
-}
-
-function drawUsers() {
-  const list = filteredUsers();
-  document.getElementById('ucount').textContent = `${list.length} ta`;
-  const body = document.getElementById('ubody');
-  body.innerHTML = list.slice(0, 500).map((u) => `
-    <tr class="click" data-u="${u.id}">
-      <td><div class="who">${avatarHTML(u)}<div><b>${esc(u.full_name || '—')}</b><div class="muted" style="font-size:.8rem">${esc(u.email)}</div></div></div></td>
-      <td>${esc(u.phone || '—')}</td>
-      <td>${u.telegram_username ? `<a href="https://t.me/${encodeURIComponent(u.telegram_username)}" target="_blank" rel="noopener" style="color:var(--gold)" onclick="event.stopPropagation()">@${esc(u.telegram_username)}</a>` : '—'}</td>
-      <td>${fmtDate(u.created_at)}</td>
-      <td>${u.role === 'admin' ? '<span class="badge soon">admin</span> ' : ''}${u.is_former_student ? '<span class="badge">sobiq o\'quvchi</span>' : ''}</td>
-    </tr>`).join('') || `<tr><td colspan="5" class="muted" style="text-align:center;padding:30px">Hech kim topilmadi</td></tr>`;
-  body.querySelectorAll('[data-u]').forEach((tr) => (tr.onclick = () => openUser(tr.dataset.u)));
-}
-
-function exportCSV() {
-  const rows = [['Ism', 'Email', 'Telefon', 'Telegram', 'Sobiq oquvchi', 'Rol', 'Qoshilgan']];
-  for (const u of filteredUsers()) rows.push([u.full_name, u.email, u.phone, u.telegram_username ? '@' + u.telegram_username : '', u.is_former_student ? 'ha' : '', u.role, fmtDate(u.created_at, true)]);
-  downloadCSV(rows, 'ahalikov-foydalanuvchilar');
-}
-
-function downloadCSV(rows, name) {
-  const csv = rows.map((r) => r.map((v) => {
-    let s = String(v ?? '');
-    if (/^[=+\-@]/.test(s)) s = "'" + s; // Excel formula injection'dan himoya
-    return '"' + s.replace(/"/g, '""') + '"';
-  }).join(',')).join('\r\n');
-  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-// ---------- modal ----------
-function openModal(html) {
+// ------------------------------------------------------------------ modal
+function openModal(html, wide = false, onClose = null) {
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
-  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><button class="x" type="button" aria-label="Yopish">×</button>${html}</div>`;
-  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
+  bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true"><button class="x" type="button" aria-label="Yopish">×</button><div class="mbody">${html}</div></div>`;
+  const prev = document.activeElement;
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); prev?.focus?.(); onClose?.(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   bg.addEventListener('mousedown', (e) => { if (e.target === bg) close(); });
   bg.querySelector('.x').onclick = close;
   document.addEventListener('keydown', onKey);
   document.body.appendChild(bg);
-  return { el: bg.querySelector('.modal'), close };
+  setTimeout(() => bg.querySelector('input,select,textarea,button:not(.x)')?.focus(), 30);
+  return { el: bg.querySelector('.mbody'), close };
 }
 
-async function openUser(id) {
-  const u = data.users.find((x) => x.id === id);
-  if (!u) return;
-  const { el, close } = openModal(`<div class="loader"><div class="spin"></div></div>`);
-  const [enr, apps] = await Promise.all([
-    client.from('enrollments').select('*, courses(title,slug)').eq('user_id', id).order('created_at'),
-    client.from('requal_applications').select('*').eq('user_id', id).order('created_at', { ascending: false }),
-  ]);
-  if (enr.error || apps.error) { close(); return toast(errText(enr.error || apps.error), 'err'); }
-
-  const active = enr.data.filter((e) => e.status === 'active');
-  const activeIds = new Set(active.map((e) => e.course_id));
-  const available = data.courses.filter((c) => !activeIds.has(c.id) && c.status !== 'archived');
-
-  const draw = () => {
-    el.innerHTML = `
-      <button class="x" type="button" aria-label="Yopish">×</button>
-      <div style="display:flex;gap:14px;align-items:center">${avatarHTML(u)}<div><h3>${esc(u.full_name || 'Ismsiz')}</h3><div class="muted" style="font-size:.88rem">${esc(u.email)}</div></div></div>
-      <dl class="kv">
-        <dt>Telefon</dt><dd>${esc(u.phone || '—')}</dd>
-        <dt>Telegram</dt><dd>${u.telegram_username ? '@' + esc(u.telegram_username) : '—'}</dd>
-        <dt>Qo'shilgan</dt><dd>${fmtDate(u.created_at, true)}</dd>
-        <dt>Rol</dt><dd>${u.role === 'admin' ? 'Administrator' : 'O\'quvchi'}</dd>
-      </dl>
-      <label class="check" style="margin-bottom:18px"><input type="checkbox" id="formerChk" ${u.is_former_student ? 'checked' : ''}> Tasdiqlangan sobiq o'quvchi (qayta ta'lim)</label>
-
-      <h4 style="margin:6px 0 6px">Kurslari</h4>
-      ${active.length ? active.map((e) => `<div class="list-row"><span>${esc(e.courses?.title)} <span class="badge gray">${esc(SOURCE[e.source] || e.source)}</span> <span class="muted" style="font-size:.8rem">${fmtDate(e.created_at)}</span></span><button class="btn btn-danger btn-sm" data-revoke="${e.id}" type="button">Olib tashlash</button></div>`).join('') : '<p class="muted" style="font-size:.9rem">Hozircha kurs yo\'q</p>'}
-
-      ${available.length ? `
-      <div class="row2" style="margin-top:14px">
-        <select class="input" id="grantCourse">${available.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select>
-        <select class="input" id="grantSource">${Object.entries(SOURCE).map(([k, v]) => `<option value="${k}" ${k === (u.is_former_student ? 'requal' : 'admin') ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      </div>
-      <button class="btn btn-gold btn-sm" id="grantBtn" type="button" style="margin-top:10px">+ Kursga qo'shish</button>` : ''}
-
-      ${apps.data.length ? `<h4 style="margin:22px 0 6px">Qayta ta'lim arizalari</h4>${apps.data.map((a) => `<div class="list-row"><span>${esc(a.previous_course)}${a.studied_when ? ' · ' + esc(a.studied_when) : ''}</span>${appBadge(a.status)}</div>`).join('')}` : ''}`;
-
-    el.querySelector('.x').onclick = close;
-    el.querySelector('#formerChk').onchange = async (e) => {
-      const { error } = await client.from('profiles').update({ is_former_student: e.target.checked }).eq('id', id);
-      if (error) { e.target.checked = !e.target.checked; return toast(errText(error), 'err'); }
-      u.is_former_student = e.target.checked;
-      toast('Saqlandi', 'ok');
-      if (tab === 'foydalanuvchilar') drawUsers();
+function askReason(title, extraHTML = '') {
+  return new Promise((resolve) => {
+    const { el, close } = openModal(`<h3>${esc(title)}</h3>
+      <form id="rf" style="margin-top:14px">${extraHTML}
+        <div class="field"><label for="rf_reason">Sabab (audit jurnaliga yoziladi)</label><input class="input" id="rf_reason" required maxlength="300"></div>
+        <button class="btn btn-gold" type="submit">Tasdiqlash</button></form>`);
+    el.querySelector('#rf').onsubmit = (e) => {
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(e.target));
+      fd.reason = el.querySelector('#rf_reason').value.trim();
+      if (!fd.reason) return;
+      close(); resolve(fd);
     };
-    el.querySelectorAll('[data-revoke]').forEach((b) => (b.onclick = async () => {
-      if (!confirm('Bu kursni foydalanuvchidan olib tashlaysizmi?')) return;
-      b.disabled = true;
-      const { error } = await client.from('enrollments').update({ status: 'revoked' }).eq('id', b.dataset.revoke);
-      if (error) { b.disabled = false; return toast(errText(error), 'err'); }
-      close(); toast('Olib tashlandi', 'ok'); await loadAll(); openUser(id);
-    }));
-    const gb = el.querySelector('#grantBtn');
-    if (gb) gb.onclick = async () => {
-      gb.disabled = true;
-      const course_id = el.querySelector('#grantCourse').value;
-      const source = el.querySelector('#grantSource').value;
-      // ilgari olib tashlangan bo'lsa — qayta faollashtiramiz
-      const { error } = await client.from('enrollments').upsert({ user_id: id, course_id, source, status: 'active' }, { onConflict: 'user_id,course_id' });
-      if (error) { gb.disabled = false; return toast(errText(error), 'err'); }
-      close(); toast('Kurs ochildi ✓', 'ok'); await loadAll(); openUser(id);
-    };
-  };
-  draw();
+  });
 }
 
-function appBadge(st) {
-  return { new: '<span class="badge soon">Yangi</span>', approved: '<span class="badge">Tasdiqlangan</span>', rejected: '<span class="badge red">Rad etilgan</span>' }[st] || '';
-}
-
-// ---------- requal applications ----------
-let appFilter = 'new';
-function paneApps() {
-  const list = data.apps.filter((a) => appFilter === 'all' || a.status === appFilter);
-  pane().innerHTML = `
-    <div class="toolbar">
-      ${[['new', 'Yangi'], ['approved', 'Tasdiqlangan'], ['rejected', 'Rad etilgan'], ['all', 'Hammasi']].map(([k, v]) => `<button type="button" class="btn btn-sm ${appFilter === k ? 'btn-gold' : 'btn-ghost'}" data-f="${k}">${v}</button>`).join('')}
+// ------------------------------------------------------------------ router
+const NAV = [['kurslar', 'Kurslar'], ['oquvchilar', 'O\'quvchilar'], ['sotuvlar', 'Sotuvlar']];
+function route() {
+  const [sec, id] = (location.hash.slice(1) || 'kurslar').split('/');
+  const top = sec === 'kurs' ? 'kurslar' : sec === 'oquvchi' ? 'oquvchilar' : sec;
+  root.innerHTML = `
+    <div class="admin-head">
+      <div><span class="eyebrow">Boshqaruv paneli</span><h1 class="page-title" style="margin:.2rem 0 0">Admin</h1></div>
+      <nav class="tabs" aria-label="Admin bo'limlari">${NAV.map(([k, v]) => `<a href="#${k}" class="${top === k ? 'on' : ''}" ${top === k ? 'aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
     </div>
-    ${list.length ? list.map(appCard).join('') : '<div class="empty">Bu bo\'limda ariza yo\'q</div>'}`;
-  pane().querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { appFilter = b.dataset.f; paneApps(); }));
-  pane().querySelectorAll('[data-approve],[data-reject]').forEach((b) => (b.onclick = () => decide(b)));
-  pane().querySelectorAll('[data-open-user]').forEach((b) => (b.onclick = () => openUser(b.dataset.openUser)));
+    <div id="pane"><div class="loader"><div class="spin"></div></div></div>`;
+  const pane = q('#pane');
+  const fn = { kurslar: pageCourses, kurs: pageCourse, oquvchilar: pageStudents, oquvchi: pageStudent, sotuvlar: pageSales, sozlamalar: pageSettings }[sec] || pageCourses;
+  Promise.resolve(fn(pane, id)).catch((e) => { console.error(e); pane.innerHTML = `<div class="empty"><b>Yuklab bo'lmadi</b>${esc(serverMsg(e))}</div>`; });
 }
 
-function appCard(a) {
-  const p = a.profiles || {};
-  return `
-    <div class="panel" style="padding:20px">
-      <div class="panel-head" style="margin-bottom:10px">
-        <div class="who" style="display:flex;gap:12px;align-items:center">${avatarHTML(p)}<div><b>${esc(p.full_name || '—')}</b><div class="muted" style="font-size:.82rem">${esc(p.email)}${p.phone ? ' · ' + esc(p.phone) : ''}${p.telegram_username ? ' · @' + esc(p.telegram_username) : ''}</div></div></div>
-        <div style="text-align:right">${appBadge(a.status)}<div class="muted" style="font-size:.8rem;margin-top:4px">${fmtDate(a.created_at, true)}</div></div>
-      </div>
-      <dl class="kv" style="margin:10px 0">
-        <dt>Kurs</dt><dd><b>${esc(a.previous_course)}</b></dd>
-        <dt>Qachon</dt><dd>${esc(a.studied_when || '—')}</dd>
-        ${a.note ? `<dt>Izoh</dt><dd>${esc(a.note)}</dd>` : ''}
-        ${a.admin_note ? `<dt>Admin izohi</dt><dd>${esc(a.admin_note)}</dd>` : ''}
-      </dl>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        ${a.status === 'new' ? `
-          <input class="input" data-note="${a.id}" placeholder="Izoh (rad etilsa foydalanuvchiga ko'rinadi)" style="flex:1 1 240px;max-width:420px">
-          <button class="btn btn-ok btn-sm" type="button" data-approve="${a.id}">✓ Tasdiqlash</button>
-          <button class="btn btn-danger btn-sm" type="button" data-reject="${a.id}">Rad etish</button>` : ''}
-        <button class="btn btn-ghost btn-sm" type="button" data-open-user="${a.user_id}">Profil va kurslar →</button>
-      </div>
-    </div>`;
-}
+// ================================================================== KURSLAR
+async function loadCourses() { state.courses = await db(client.from('courses').select('*').order('sort').order('created_at')); }
 
-async function decide(b) {
-  const id = b.dataset.approve || b.dataset.reject;
-  const status = b.dataset.approve ? 'approved' : 'rejected';
-  const note = pane().querySelector(`[data-note="${id}"]`)?.value.trim() || null;
-  if (status === 'rejected' && !note && !confirm('Izohsiz rad etasizmi?')) return;
-  b.disabled = true;
-  const { error } = await client.from('requal_applications').update({ status, admin_note: note }).eq('id', id);
-  if (error) { b.disabled = false; return toast(errText(error), 'err'); }
-  toast(status === 'approved' ? 'Tasdiqlandi — foydalanuvchi "sobiq o\'quvchi" deb belgilandi' : 'Rad etildi', 'ok');
-  await loadAll();
-  shell();
-}
-
-// ---------- courses & lessons ----------
-function paneCourses() {
-  pane().innerHTML = `
-    <div class="toolbar"><button class="btn btn-gold btn-sm" id="newCourse" type="button">+ Yangi kurs</button>
-      <span class="muted" style="font-size:.85rem">"Qoralama" kurslar faqat adminga ko'rinadi. "Ochiq" bo'lsa — o'quvchilar kabinetida "Batafsil" tugmasi chiqadi.</span></div>
+async function pageCourses(pane) {
+  await loadCourses();
+  pane.innerHTML = `
+    <div class="toolbar"><button class="btn btn-gold btn-sm" id="newCourse" type="button">+ Yangi kurs</button></div>
     <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>Kurs</th><th>Holat</th><th>Yozilganlar</th><th>Tartib</th><th></th></tr></thead>
-      <tbody>${data.courses.map((c) => `
-        <tr>
-          <td><b>${esc(c.title)}</b><div class="muted" style="font-size:.8rem">${esc(c.level || '')} · /kurs/?c=${esc(c.slug)}</div></td>
-          <td><select class="input" data-status="${c.id}" style="min-width:170px;padding:.5rem .8rem">${Object.entries(COURSE_STATUS).map(([k, v]) => `<option value="${k}" ${c.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-          <td>${data.enrollCount[c.id] || 0}</td>
-          <td>${c.sort}</td>
-          <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-lessons="${c.id}" type="button">Darslar</button> <button class="btn btn-ghost btn-sm" data-edit="${c.id}" type="button">Tahrirlash</button></td>
-        </tr>`).join('')}</tbody>
+      <thead><tr><th>Kurs</th><th>Narx</th><th>Kirish</th><th>Holat</th><th></th></tr></thead>
+      <tbody>${state.courses.map((c) => `<tr class="click" data-id="${c.id}">
+        <td><b>${esc(c.title)}</b>${c.is_demo ? ' <span class="badge blue">DEMO</span>' : ''}<div class="muted small">/kurs/?c=${esc(c.slug)}</div></td>
+        <td>${c.price_minor ? money(c.price_minor, c.currency) : 'Bepul'}</td>
+        <td>${c.access_days ? c.access_days + ' kun' : 'Doimiy'}</td>
+        <td>${badge(SALE, c.sale_status)}${c.content_complete ? '' : ' <span class="badge gray">nashr davom etmoqda</span>'}</td>
+        <td class="nowrap"><a class="btn btn-ghost btn-sm" href="#kurs/${c.id}">Boshqarish →</a></td></tr>`).join('') || '<tr><td colspan="5" class="muted center">Kurs yo\'q</td></tr>'}</tbody>
     </table></div>`;
-  pane().querySelectorAll('[data-status]').forEach((s) => (s.onchange = async () => {
-    const { error } = await client.from('courses').update({ status: s.value }).eq('id', s.dataset.status);
-    if (error) return toast(errText(error), 'err');
-    data.courses.find((c) => c.id === s.dataset.status).status = s.value;
-    toast('Holat yangilandi', 'ok');
-  }));
-  pane().querySelectorAll('[data-lessons]').forEach((b) => (b.onclick = () => openLessons(b.dataset.lessons)));
-  pane().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => courseForm(data.courses.find((c) => c.id === b.dataset.edit))));
-  document.getElementById('newCourse').onclick = () => courseForm(null);
-}
-
-function courseForm(c) {
-  const { el, close } = openModal(`
-    <h3>${c ? 'Kursni tahrirlash' : 'Yangi kurs'}</h3>
-    <form id="cf" style="margin-top:16px">
-      <div class="field"><label>Nomi</label><input class="input" name="title" required maxlength="140" value="${esc(c?.title)}"></div>
-      <div class="field"><label>Slug (havola)</label><input class="input" name="slug" required pattern="[a-z0-9\\-]+" maxlength="80" value="${esc(c?.slug)}" placeholder="masalan: optionlar-asoslari"><span class="hint">Faqat kichik lotin harflari, raqam va "-"</span></div>
-      <div class="row2">
-        <div class="field"><label>Daraja</label><input class="input" name="level" maxlength="60" value="${esc(c?.level)}" placeholder="Boshlang'ich"></div>
-        <div class="field"><label>Tartib raqami</label><input class="input" name="sort" type="number" value="${c?.sort ?? (data.courses.length + 1) * 10}"></div>
-      </div>
-      <div class="field"><label>Tavsif</label><textarea class="input" name="description" maxlength="600">${esc(c?.description)}</textarea></div>
-      <div class="field"><label>Holat</label><select class="input" name="status">${Object.entries(COURSE_STATUS).map(([k, v]) => `<option value="${k}" ${(c?.status || 'draft') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-      <button class="btn btn-gold" type="submit">Saqlash</button>
-    </form>`);
-  if (!c) {
-    const t = el.querySelector('[name=title]'), sl = el.querySelector('[name=slug]');
-    t.oninput = () => { if (!sl.dataset.touched) sl.value = slugify(t.value); };
-    sl.oninput = () => { sl.dataset.touched = '1'; };
-  }
-  el.querySelector('#cf').onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const row = { title: fd.get('title').trim(), slug: fd.get('slug').trim(), level: fd.get('level').trim() || null, sort: Number(fd.get('sort')) || 0, description: fd.get('description').trim() || null, status: fd.get('status') };
-    const q = c ? client.from('courses').update(row).eq('id', c.id) : client.from('courses').insert(row);
-    const { error } = await q;
-    if (error) return toast(error.code === '23505' ? 'Bu slug band' : errText(error), 'err');
-    close(); toast('Saqlandi', 'ok'); await loadAll(); shell();
+  pane.querySelectorAll('tr[data-id]').forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest('a')) location.hash = `kurs/${tr.dataset.id}`; }));
+  q('#newCourse', pane).onclick = async () => {
+    const { el, close } = openModal(`<h3>Yangi kurs</h3><form id="nc" style="margin-top:14px">
+      <div class="field"><label for="nc_t">Kurs nomi</label><input class="input" id="nc_t" required maxlength="160"></div>
+      <div class="field"><label for="nc_s">Havola (slug)</label><input class="input" id="nc_s" required pattern="[a-z0-9\\-]{2,80}"><span class="hint">ahalikov.uz/kurs/?c=<b id="nc_prev">…</b></span></div>
+      <button class="btn btn-gold" type="submit">Yaratish</button></form>`);
+    const t = q('#nc_t', el), s = q('#nc_s', el);
+    t.oninput = () => { if (!s.dataset.touched) s.value = slugify(t.value); q('#nc_prev', el).textContent = s.value || '…'; };
+    s.oninput = () => { s.dataset.touched = '1'; q('#nc_prev', el).textContent = s.value; };
+    q('#nc', el).onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const [c] = await db(client.from('courses').insert({ title: t.value.trim(), slug: s.value.trim(), sort: (state.courses.length + 1) * 10 }).select());
+        close(); location.hash = `kurs/${c.id}`;
+      } catch (err) { toast(err.code === '23505' ? 'Bu havola band' : serverMsg(err), 'err'); }
+    };
   };
 }
 
 function slugify(s) {
-  return s.toLowerCase()
-    .replace(/[ʻʼ'’`]/g, '')          // o'zbekcha tutuq belgilari: o'quv → oquv
-    .replace(/[^a-z0-9\s-]/g, '')
-    .trim().replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 80);
+  return s.toLowerCase().replace(/[ʻʼ'’`]/g, '').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 80);
 }
 
-async function openLessons(courseId) {
-  const course = data.courses.find((c) => c.id === courseId);
-  const { el, close } = openModal('<div class="loader"><div class="spin"></div></div>');
-  const { data: lessons, error } = await client.from('lessons').select('*').eq('course_id', courseId).order('position').order('created_at');
-  if (error) { close(); return toast(errText(error), 'err'); }
-  el.innerHTML = `
-    <button class="x" type="button" aria-label="Yopish">×</button>
-    <h3>${esc(course.title)} — darslar</h3>
-    <p class="muted" style="font-size:.88rem;margin-bottom:14px">Video: YouTube (unlisted), Vimeo yoki mp4 havola. "Bepul" darslarni kursga yozilmaganlar ham ko'radi.</p>
-    ${lessons.length ? lessons.map((l) => `
-      <div class="list-row">
-        <span><span class="muted">${l.position}.</span> ${l.module ? `<span class="muted">${esc(l.module)} ·</span> ` : ''}${esc(l.title)}
-          ${l.published ? '' : '<span class="badge gray">qoralama</span>'} ${l.is_preview ? '<span class="badge blue">bepul</span>' : ''} ${l.video_url ? '🎬' : ''}</span>
-        <span style="white-space:nowrap"><button class="btn btn-ghost btn-sm" data-le="${l.id}" type="button">Tahrir</button> <button class="btn btn-danger btn-sm" data-ld="${l.id}" type="button">×</button></span>
-      </div>`).join('') : '<div class="empty">Hali dars yo\'q</div>'}
-    <button class="btn btn-gold btn-sm" id="addLesson" type="button" style="margin-top:16px">+ Yangi dars</button>`;
-  el.querySelector('.x').onclick = close;
-  el.querySelector('#addLesson').onclick = () => { close(); lessonForm(course, null, lessons); };
-  el.querySelectorAll('[data-le]').forEach((b) => (b.onclick = () => { close(); lessonForm(course, lessons.find((l) => l.id === b.dataset.le), lessons); }));
-  el.querySelectorAll('[data-ld]').forEach((b) => (b.onclick = async () => {
-    if (!confirm('Darsni o\'chirasizmi? O\'quvchilar progressi ham o\'chadi.')) return;
-    const { error: err } = await client.from('lessons').delete().eq('id', b.dataset.ld);
-    if (err) return toast(errText(err), 'err');
-    close(); toast('O\'chirildi', 'ok'); openLessons(courseId);
-  }));
+async function pageCourse(pane, id) {
+  await loadCourses();
+  const c = state.courses.find((x) => x.id === id);
+  if (!c) { pane.innerHTML = '<div class="empty"><b>Kurs topilmadi</b></div>'; return; }
+  const tab = sessionStorage.getItem('ctab') || 'dastur';
+  pane.innerHTML = `
+    <div class="course-head">
+      <div><a href="#kurslar" class="muted small">← Kurslar</a><h2 style="margin:.3rem 0">${esc(c.title)}</h2>
+        <div class="row-gap">${badge(SALE, c.sale_status)}${c.is_demo ? '<span class="badge blue">DEMO</span>' : ''}
+          <a class="link small" href="/kurs/?c=${esc(c.slug)}" target="_blank" rel="noopener">Kurs sahifasi ↗</a>
+          <a class="link small" href="/oqish/?c=${esc(c.slug)}" target="_blank" rel="noopener">O'quvchi sifatida ko'rish ↗</a></div></div>
+    </div>
+    <nav class="subtabs" aria-label="Kurs bo'limlari">${[['dastur', 'Dastur'], ['asosiy', 'Sozlamalar va narx'], ['tekshiruv', 'E\'lon qilish'], ['natijalar', 'O\'quv natijalari']]
+      .map(([k, v]) => `<button type="button" data-t="${k}" class="${tab === k ? 'on' : ''}">${v}</button>`).join('')}</nav>
+    <div id="cpane"></div>`;
+  pane.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { sessionStorage.setItem('ctab', b.dataset.t); pageCourse(pane, id); }));
+  const cp = q('#cpane', pane);
+  await ({ dastur: tabStructure, asosiy: tabDetails, tekshiruv: tabPublish, natijalar: tabStats }[tab] || tabStructure)(cp, c);
 }
 
-function lessonForm(course, l, lessons) {
-  const nextPos = (lessons.reduce((m, x) => Math.max(m, x.position), 0) || 0) + 1;
-  const lastModule = lessons.length ? lessons[lessons.length - 1].module : '';
-  const { el, close } = openModal(`
-    <h3>${l ? 'Darsni tahrirlash' : 'Yangi dars'}</h3>
-    <p class="muted" style="font-size:.86rem">${esc(course.title)}</p>
-    <form id="lf" style="margin-top:16px">
-      <div class="field"><label>Dars nomi</label><input class="input" name="title" required maxlength="200" value="${esc(l?.title)}"></div>
-      <div class="row2">
-        <div class="field"><label>Bo'lim (modul)</label><input class="input" name="module" maxlength="120" value="${esc(l ? l.module : lastModule)}" placeholder="1-modul: Asoslar"></div>
-        <div class="field"><label>Tartib raqami</label><input class="input" name="position" type="number" value="${l?.position ?? nextPos}"></div>
-      </div>
-      <div class="row2">
-        <div class="field"><label>Video havola</label><input class="input" name="video_url" type="url" value="${esc(l?.video_url)}" placeholder="https://youtu.be/..."></div>
-        <div class="field"><label>Davomiyligi (daqiqa)</label><input class="input" name="duration_min" type="number" min="0" value="${l?.duration_min ?? ''}"></div>
-      </div>
-      <div class="field"><label>Matn / konspekt</label><textarea class="input" name="body" style="min-height:160px">${esc(l?.body)}</textarea><span class="hint">Oddiy matn. Bo'sh qator — yangi paragraf. https:// havolalar bosiladigan bo'ladi.</span></div>
-      <div style="display:flex;gap:20px;flex-wrap:wrap;margin:6px 0 18px">
-        <label class="check"><input type="checkbox" name="published" ${l ? (l.published ? 'checked' : '') : 'checked'}> Chop etilgan</label>
-        <label class="check"><input type="checkbox" name="is_preview" ${l?.is_preview ? 'checked' : ''}> Bepul (hamma uchun ochiq)</label>
-      </div>
-      <div style="display:flex;gap:10px"><button class="btn btn-gold" type="submit">Saqlash</button><button class="btn btn-ghost" type="button" id="backBtn">← Darslar ro'yxati</button></div>
-    </form>`);
-  el.querySelector('#backBtn').onclick = () => { close(); openLessons(course.id); };
-  el.querySelector('#lf').onsubmit = async (e) => {
+// ---------- Kurs: asosiy sozlamalar
+async function tabDetails(el, c) {
+  const local = (ts) => (ts ? new Date(ts).toISOString().slice(0, 16) : '');
+  el.innerHTML = `<form id="cf" class="panel">
+    <div class="grid2">
+      <div class="field"><label>Kurs nomi</label><input class="input" name="title" required maxlength="160" value="${esc(c.title)}"></div>
+      <div class="field"><label>Havola (slug)</label><input class="input" name="slug" required pattern="[a-z0-9\\-]{2,80}" value="${esc(c.slug)}"></div>
+    </div>
+    <div class="field"><label>Qisqa tavsif</label><input class="input" name="subtitle" maxlength="300" value="${esc(c.subtitle)}"></div>
+    <div class="field"><label>Batafsil tavsif</label><textarea class="input" name="description" rows="4">${esc(c.description)}</textarea></div>
+    <div class="grid2">
+      <div class="field"><label>Kimlar uchun <span class="muted">(har qator — alohida band)</span></label><textarea class="input" name="audience" rows="4">${esc(c.audience)}</textarea></div>
+      <div class="field"><label>O'quv natijasi <span class="muted">(har qator — alohida band)</span></label><textarea class="input" name="outcomes" rows="4">${esc(c.outcomes)}</textarea></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Muqova</label><div class="row-gap">${c.cover_url ? `<img src="${esc(c.cover_url)}" alt="" style="height:48px;border-radius:8px">` : ''}<input type="file" accept="image/*" id="coverFile"></div></div>
+      <div class="field"><label>Daraja</label><input class="input" name="level" maxlength="60" value="${esc(c.level)}" placeholder="Boshlang'ich"></div>
+    </div>
+    <h3 class="sec">Narx va kirish</h3>
+    <div class="grid3">
+      <div class="field"><label>Narx <span class="muted">(0 — bepul)</span></label><input class="input" name="price" inputmode="numeric" value="${minorToInput(c.price_minor)}"></div>
+      <div class="field"><label>Valyuta</label><select class="input" name="currency">${['UZS', 'USD'].map((x) => `<option ${c.currency === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Kirish muddati, kun <span class="muted">(bo'sh — doimiy)</span></label><input class="input" name="access_days" type="number" min="1" value="${c.access_days ?? ''}"></div>
+    </div>
+    <div class="grid3">
+      <div class="field"><label>Boshlanish</label><select class="input" name="start_mode"><option value="immediate" ${c.start_mode === 'immediate' ? 'selected' : ''}>To'lovdan keyin darhol</option><option value="date" ${c.start_mode === 'date' ? 'selected' : ''}>Belgilangan sanada (guruh)</option></select></div>
+      <div class="field"><label>Boshlanish sanasi</label><input class="input" name="start_at" type="datetime-local" value="${local(c.start_at)}"><span class="hint">UTC'da kiriting; o'quvchiga kurs vaqt zonasida ko'rsatiladi</span></div>
+      <div class="field"><label>Vaqt zonasi</label><select class="input" name="timezone">${['Asia/Tashkent', 'Asia/Dubai', 'Europe/Moscow', 'UTC'].map((x) => `<option ${c.timezone === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+    </div>
+    <div class="grid3">
+      <label class="check"><input type="checkbox" name="renewal_enabled" ${c.renewal_enabled ? 'checked' : ''}> Uzaytirish mumkin</label>
+      <div class="field"><label>Uzaytirish narxi</label><input class="input" name="renewal_price" inputmode="numeric" value="${minorToInput(c.renewal_price_minor)}"></div>
+      <div class="field"><label>Uzaytirish, kun</label><input class="input" name="renewal_days" type="number" min="1" value="${c.renewal_days ?? ''}"></div>
+    </div>
+    <div class="grid3">
+      <label class="check"><input type="checkbox" name="certificate_enabled" ${c.certificate_enabled ? 'checked' : ''}> Sertifikat beriladi</label>
+      <div class="field"><label>To'liq refundda</label><select class="input" name="refund_policy"><option value="revoke" ${c.refund_policy === 'revoke' ? 'selected' : ''}>Kirish yopiladi</option><option value="keep" ${c.refund_policy === 'keep' ? 'selected' : ''}>Kirish saqlanadi</option></select></div>
+      <label class="check"><input type="checkbox" name="is_demo" ${c.is_demo ? 'checked' : ''}> Demo kurs (test to'lov)</label>
+    </div>
+    <button class="btn btn-gold" type="submit">Saqlash</button>
+  </form>`;
+  q('#cf', el).onsubmit = async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const dur = fd.get('duration_min');
+    const f = e.target, v = (n) => f.elements[n].value.trim();
     const row = {
-      course_id: course.id,
-      title: fd.get('title').trim(),
-      module: fd.get('module').trim() || null,
-      position: Number(fd.get('position')) || 0,
-      video_url: fd.get('video_url').trim() || null,
-      duration_min: dur === '' ? null : Math.max(0, Number(dur) || 0),
-      body: fd.get('body').trim() || null,
-      published: fd.get('published') === 'on',
-      is_preview: fd.get('is_preview') === 'on',
+      title: v('title'), slug: v('slug'), subtitle: v('subtitle') || null, description: v('description') || null,
+      audience: v('audience') || null, outcomes: v('outcomes') || null, level: v('level') || null,
+      price_minor: inputToMinor(v('price')) || 0, currency: v('currency'),
+      access_days: v('access_days') ? Number(v('access_days')) : null, start_mode: v('start_mode'),
+      start_at: v('start_at') ? new Date(v('start_at') + 'Z').toISOString() : null, timezone: v('timezone'),
+      renewal_enabled: f.elements.renewal_enabled.checked, renewal_price_minor: inputToMinor(v('renewal_price')),
+      renewal_days: v('renewal_days') ? Number(v('renewal_days')) : null,
+      certificate_enabled: f.elements.certificate_enabled.checked, refund_policy: v('refund_policy'), is_demo: f.elements.is_demo.checked,
+      updated_at: new Date().toISOString(),
     };
-    const q = l ? client.from('lessons').update(row).eq('id', l.id) : client.from('lessons').insert(row);
-    const { error } = await q;
-    if (error) return toast(errText(error), 'err');
-    close(); toast('Dars saqlandi ✓', 'ok'); openLessons(course.id);
+    if (row.start_mode === 'date' && !row.start_at) return toast('Guruhli kurs uchun boshlanish sanasini kiriting', 'err');
+    if (row.renewal_enabled && (!row.renewal_price_minor || !row.renewal_days)) return toast('Uzaytirish narxi va kunlarini kiriting', 'err');
+    try {
+      const file = q('#coverFile', el).files[0];
+      if (file) {
+        const path = `covers/${c.id}-${Date.now()}.${(file.name.split('.').pop() || 'jpg').toLowerCase()}`;
+        await db(client.storage.from('public-assets').upload(path, file, { upsert: true, contentType: file.type }));
+        row.cover_url = client.storage.from('public-assets').getPublicUrl(path).data.publicUrl;
+      }
+      await db(client.from('courses').update(row).eq('id', c.id));
+      toast('Saqlandi', 'ok');
+      route();
+    } catch (err) { toast(err.code === '23505' ? 'Bu havola band' : serverMsg(err), 'err'); }
   };
 }
 
-// ---------- start ----------
+// ---------- Kurs: dastur (mavzu → darslar → test)
+async function tabStructure(el, c) {
+  const [mods, lessons, quizzes] = await Promise.all([
+    db(client.from('modules').select('*').eq('course_id', c.id).order('position').order('created_at')),
+    db(client.from('lessons').select('*').eq('course_id', c.id).order('position').order('created_at')),
+    db(client.from('quizzes').select('*, questions(id, active)').eq('course_id', c.id)),
+  ]);
+  el.innerHTML = `
+    ${c.slug === 'opsionlar-asoslari' ? '<div class="notice info row-gap">Demo kurs videolari Storage\'ga yuklanmagan bo\'lsa: <button class="btn btn-ghost btn-sm" id="demoUp" type="button">Demo videolarni yuklash</button></div>' : ''}
+    <div class="toolbar"><button class="btn btn-gold btn-sm" id="addMod" type="button">+ Mavzu qo'shish</button>
+      <span class="muted small">Qoralama elementlar o'quvchiga ko'rinmaydi. Tartibni ↑↓ bilan o'zgartiring — o'quvchilar natijasi o'z darsida qoladi.</span></div>
+    ${mods.map((m, mi) => {
+      const ls = lessons.filter((l) => l.module_id === m.id);
+      const z = quizzes.find((x) => x.module_id === m.id);
+      const qn = z ? z.questions.filter((x) => x.active).length : 0;
+      return `<section class="panel mod-card">
+        <div class="mod-head">
+          <div><b>${mi + 1}. ${esc(m.title)}</b> ${m.published ? '<span class="badge">e\'lon qilingan</span>' : '<span class="badge gray">qoralama</span>'}</div>
+          <div class="row-gap">
+            <button class="icon-btn" data-mup="${m.id}" ${mi === 0 ? 'disabled' : ''} aria-label="Yuqoriga">↑</button>
+            <button class="icon-btn" data-mdown="${m.id}" ${mi === mods.length - 1 ? 'disabled' : ''} aria-label="Pastga">↓</button>
+            <button class="btn btn-ghost btn-sm" data-mpub="${m.id}">${m.published ? 'Qoralamaga' : 'E\'lon qilish'}</button>
+            <button class="btn btn-ghost btn-sm" data-medit="${m.id}">Nomi</button>
+            <button class="btn btn-danger btn-sm" data-mdel="${m.id}">O'chirish</button>
+          </div>
+        </div>
+        <ul class="item-list">
+          ${ls.map((l, li) => `<li>
+            <span class="muted">${li + 1}.</span>
+            <span class="t"><b>${esc(l.title)}</b>
+              <span class="muted small">${l.duration_sec ? fmtDuration(l.duration_sec) : 'davomiylik yo\'q'} · ${l.video_ref ? '🎬 video bor' : '⚠ video yo\'q'}${l.is_free_preview ? ' · bepul' : ''}${l.attachments?.length ? ` · 📄 ${l.attachments.length}` : ''}</span></span>
+            ${l.published ? '<span class="badge">e\'lon</span>' : '<span class="badge gray">qoralama</span>'}
+            <button class="icon-btn" data-lup="${l.id}" ${li === 0 ? 'disabled' : ''} aria-label="Yuqoriga">↑</button>
+            <button class="icon-btn" data-ldown="${l.id}" ${li === ls.length - 1 ? 'disabled' : ''} aria-label="Pastga">↓</button>
+            <button class="btn btn-ghost btn-sm" data-ledit="${l.id}">Tahrirlash</button>
+          </li>`).join('')}
+          <li class="quiz-row">${z ? `<span class="muted">✎</span><span class="t"><b>${esc(z.title)}</b>
+              <span class="muted small">${qn} savol · o'tish ${z.pass_percent}% · ${z.required ? 'majburiy' : 'mashq'}</span></span>
+              ${z.published ? (qn ? '<span class="badge">e\'lon</span>' : '<span class="badge red">savol yo\'q</span>') : '<span class="badge gray">qoralama</span>'}
+              <button class="btn btn-ghost btn-sm" data-qedit="${z.id}">Testni tahrirlash</button>`
+            : `<span class="t muted small">Mavzu testi yo'q</span><button class="btn btn-ghost btn-sm" data-qadd="${m.id}">+ Test qo'shish</button>`}</li>
+        </ul>
+        <button class="btn btn-ghost btn-sm" data-ladd="${m.id}">+ Dars qo'shish</button>
+      </section>`;
+    }).join('') || '<div class="empty">Hali mavzu yo\'q. Birinchi mavzuni qo\'shing.</div>'}`;
+
+  const reload = () => tabStructure(el, c);
+  // Butun ro'yxat qayta raqamlanadi (ID'lar o'zgarmaydi — natijalar o'z darsida qoladi)
+  const swap = async (table, list, idx, dir) => {
+    if (!list[idx] || !list[idx + dir]) return;
+    const order = [...list];
+    [order[idx], order[idx + dir]] = [order[idx + dir], order[idx]];
+    for (let i = 0; i < order.length; i++) {
+      if (order[i].position !== i + 1) await db(client.from(table).update({ position: i + 1 }).eq('id', order[i].id));
+    }
+    reload();
+  };
+  const normalize = (list) => [...list];
+  const on = (attr, fn) => el.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = () => fn(b.getAttribute(attr)).catch((e) => toast(serverMsg(e), 'err'))));
+
+  q('#demoUp', el)?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      const ls = lessons.filter((l) => /\/demo\.mp4$/.test(l.video_ref || ''));
+      for (let i = 0; i < ls.length; i++) {
+        const n = ls[i].id.slice(-1);   // seed: ...0101 → demo1.mp4 ... ...0104 → demo4.mp4
+        const blob = await (await fetch(`/supabase/demo-media/demo${n}.mp4`)).blob();
+        await db(client.storage.from('course-media').upload(ls[i].video_ref, blob, { upsert: true, contentType: 'video/mp4' }));
+      }
+      toast(`${ls.length} ta demo video yuklandi`, 'ok');
+    } catch (err) { toast(serverMsg(err), 'err'); e.target.disabled = false; }
+  });
+  q('#addMod', el).onclick = async () => {
+    const title = prompt('Mavzu nomi:', `${mods.length + 1}-mavzu`);
+    if (!title) return;
+    await db(client.from('modules').insert({ course_id: c.id, title: title.trim(), position: mods.length + 1 }));
+    reload();
+  };
+  on('data-medit', async (id) => {
+    const m = mods.find((x) => x.id === id); const t = prompt('Mavzu nomi:', m.title);
+    if (t) { await db(client.from('modules').update({ title: t.trim() }).eq('id', id)); reload(); }
+  });
+  on('data-mpub', async (id) => { const m = mods.find((x) => x.id === id); await db(client.from('modules').update({ published: !m.published }).eq('id', id)); reload(); });
+  on('data-mdel', async (id) => {
+    const n = lessons.filter((l) => l.module_id === id).length;
+    if (!confirm(`Mavzu${n ? ` va undagi ${n} ta dars` : ''} o'chirilsinmi? O'quvchilarning shu darslardagi progressi ham o'chadi.`)) return;
+    await db(client.from('modules').delete().eq('id', id)); reload();
+  });
+  on('data-mup', async (id) => { const l = normalize(mods); await swap('modules', l, l.findIndex((x) => x.id === id), -1); });
+  on('data-mdown', async (id) => { const l = normalize(mods); await swap('modules', l, l.findIndex((x) => x.id === id), 1); });
+  on('data-lup', async (id) => { const mid = lessons.find((x) => x.id === id).module_id; const l = normalize(lessons.filter((x) => x.module_id === mid)); await swap('lessons', l, l.findIndex((x) => x.id === id), -1); });
+  on('data-ldown', async (id) => { const mid = lessons.find((x) => x.id === id).module_id; const l = normalize(lessons.filter((x) => x.module_id === mid)); await swap('lessons', l, l.findIndex((x) => x.id === id), 1); });
+  on('data-ladd', async (mid) => {
+    const n = lessons.filter((l) => l.module_id === mid).length;
+    const [l] = await db(client.from('lessons').insert({ module_id: mid, course_id: c.id, title: `${n + 1}-dars`, position: n + 1 }).select());
+    lessonEditor(l, reload);
+  });
+  on('data-ledit', async (id) => lessonEditor(lessons.find((x) => x.id === id), reload));
+  on('data-qadd', async (mid) => {
+    const [z] = await db(client.from('quizzes').insert({ module_id: mid, course_id: c.id, title: 'Mavzu testi' }).select());
+    quizEditor(z, reload);
+  });
+  on('data-qedit', async (id) => quizEditor(quizzes.find((x) => x.id === id), reload));
+}
+
+function readDuration(file) {
+  return new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => { URL.revokeObjectURL(v.src); resolve(Math.round(v.duration)); };
+    v.onerror = () => resolve(null);
+    v.src = URL.createObjectURL(file);
+  });
+}
+
+function lessonEditor(l, onDone) {
+  const atts = [...(l.attachments || [])];
+  const { el, close } = openModal(`<h3>Dars</h3>
+    <form id="lf" style="margin-top:14px">
+      <div class="field"><label for="lf_t">Dars nomi</label><input class="input" id="lf_t" required maxlength="200" value="${esc(l.title)}"></div>
+      <div class="field"><label>Video</label>
+        <div class="row-gap"><select class="input" id="lf_p" style="max-width:220px">
+          <option value="storage" ${l.video_provider !== 'bunny' ? 'selected' : ''}>Fayl yuklash (xususiy)</option>
+          <option value="bunny" ${l.video_provider === 'bunny' ? 'selected' : ''}>Bunny Stream video ID</option></select>
+          <span class="muted small" id="lf_cur">${l.video_ref ? `Joriy: ${esc(l.video_ref.split('/').pop())}` : 'Video yo\'q'}</span></div>
+        <input type="file" accept="video/mp4,video/webm" id="lf_file" style="margin-top:8px">
+        <input class="input" id="lf_bunny" placeholder="Bunny video GUID" value="${l.video_provider === 'bunny' ? esc(l.video_ref) : ''}" style="margin-top:8px" hidden>
+        <div class="upbar" id="lf_up" hidden><i></i></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="lf_d">Davomiyligi (soniya)</label><input class="input" id="lf_d" type="number" min="1" value="${l.duration_sec ?? ''}"><span class="hint">Fayl yuklanganda avtomatik aniqlanadi</span></div>
+        <div class="field"><label>Subtitr (.vtt)</label><input type="file" accept=".vtt,text/vtt" id="lf_sub">${l.subtitle_ref ? '<span class="hint">Subtitr bor</span>' : ''}</div>
+      </div>
+      <div class="field"><label>Dars matni / konspekt</label><textarea class="input" id="lf_b" rows="5">${esc(l.body)}</textarea></div>
+      <div class="field"><label>PDF va fayllar</label><div id="lf_atts"></div><input type="file" id="lf_att" accept=".pdf,.xlsx,.docx,.zip,.png,.jpg"></div>
+      <div class="row-gap" style="margin:4px 0 16px">
+        <label class="check"><input type="checkbox" id="lf_free" ${l.is_free_preview ? 'checked' : ''}> Bepul tanishuv darsi</label>
+        <label class="check"><input type="checkbox" id="lf_pub" ${l.published ? 'checked' : ''}> E'lon qilingan</label>
+      </div>
+      <div class="row-gap"><button class="btn btn-gold" type="submit" id="lf_save">Saqlash</button>
+        <button class="btn btn-danger btn-sm" type="button" id="lf_del" style="margin-left:auto">Darsni o'chirish</button></div>
+    </form>`, true);
+  const prov = q('#lf_p', el);
+  const syncProv = () => { q('#lf_file', el).hidden = prov.value !== 'storage'; q('#lf_bunny', el).hidden = prov.value !== 'bunny'; };
+  prov.onchange = syncProv; syncProv();
+  const drawAtts = () => {
+    q('#lf_atts', el).innerHTML = atts.map((a, i) => `<div class="list-row"><span>📄 ${esc(a.name)}</span><button type="button" class="btn btn-danger btn-sm" data-ad="${i}">×</button></div>`).join('');
+    el.querySelectorAll('[data-ad]').forEach((b) => (b.onclick = () => { atts.splice(+b.dataset.ad, 1); drawAtts(); }));
+  };
+  drawAtts();
+  q('#lf_file', el).onchange = async (e) => { const d = await readDuration(e.target.files[0]); if (d) q('#lf_d', el).value = d; };
+  q('#lf_att', el).onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const path = `lessons/${l.id}/files/${Date.now()}-${f.name.replace(/[^\w.\-]/g, '_')}`;
+    try { await db(client.storage.from('course-media').upload(path, f, { contentType: f.type || 'application/octet-stream' })); atts.push({ name: f.name, path }); drawAtts(); toast('Fayl yuklandi', 'ok'); }
+    catch (err) { toast(serverMsg(err), 'err'); }
+    e.target.value = '';
+  };
+  q('#lf_del', el).onclick = async () => {
+    if (!confirm('Dars o\'chirilsinmi? O\'quvchilarning shu darsdagi progressi ham o\'chadi.')) return;
+    try { await db(client.from('lessons').delete().eq('id', l.id)); close(); onDone(); } catch (err) { toast(serverMsg(err), 'err'); }
+  };
+  q('#lf', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = q('#lf_save', el); btn.disabled = true;
+    try {
+      const row = { title: q('#lf_t', el).value.trim(), body: q('#lf_b', el).value.trim() || null, is_free_preview: q('#lf_free', el).checked,
+                    duration_sec: q('#lf_d', el).value ? Number(q('#lf_d', el).value) : null, attachments: atts };
+      const file = q('#lf_file', el).files[0];
+      if (prov.value === 'storage' && file) {
+        const path = `lessons/${l.id}/video-${Date.now()}.${(file.name.split('.').pop() || 'mp4').toLowerCase()}`;
+        q('#lf_up', el).hidden = false; q('#lf_up i', el).style.width = '35%';
+        await db(client.storage.from('course-media').upload(path, file, { contentType: file.type || 'video/mp4' }));
+        q('#lf_up i', el).style.width = '100%';
+        row.video_provider = 'storage'; row.video_ref = path;
+      } else if (prov.value === 'bunny' && q('#lf_bunny', el).value.trim()) {
+        row.video_provider = 'bunny'; row.video_ref = q('#lf_bunny', el).value.trim();
+      }
+      const sub = q('#lf_sub', el).files[0];
+      if (sub) {
+        const sp = `lessons/${l.id}/subs-${Date.now()}.vtt`;
+        await db(client.storage.from('course-media').upload(sp, sub, { contentType: 'text/vtt' }));
+        row.subtitle_ref = sp;
+      }
+      await db(client.from('lessons').update(row).eq('id', l.id));
+      const wantPub = q('#lf_pub', el).checked;
+      if (wantPub !== l.published) {
+        try { await db(client.from('lessons').update({ published: wantPub }).eq('id', l.id)); }
+        catch (err) { if (String(err.message).includes('publish_blocked')) { toast('E\'lon qilinmadi: avval video yuklang va davomiylikni kiriting', 'err'); btn.disabled = false; return; } throw err; }
+      }
+      toast('Dars saqlandi', 'ok'); close(); onDone();
+    } catch (err) { toast(serverMsg(err), 'err'); btn.disabled = false; }
+  };
+}
+
+async function quizEditor(z, onDone) {
+  let qs = await db(client.from('questions').select('*').eq('quiz_id', z.id).eq('active', true).order('position').order('created_at'));
+  const { el, close } = openModal('<div class="loader"><div class="spin"></div></div>', true, onDone);
+  const draw = () => {
+    el.innerHTML = `<h3>Mavzu testi</h3>
+      <form id="qf" style="margin-top:14px">
+        <div class="grid3">
+          <div class="field"><label>Nomi</label><input class="input" name="title" value="${esc(z.title)}" maxlength="120"></div>
+          <div class="field"><label>O'tish bali, %</label><input class="input" name="pass" type="number" min="1" max="100" value="${z.pass_percent}"></div>
+          <div class="field"><label>Turi</label><select class="input" name="req"><option value="1" ${z.required ? 'selected' : ''}>Majburiy (keyingi mavzuni ochadi)</option><option value="0" ${!z.required ? 'selected' : ''}>Mashq</option></select></div>
+        </div>
+        <label class="check"><input type="checkbox" name="pub" ${z.published ? 'checked' : ''}> E'lon qilingan</label>
+        <button class="btn btn-gold btn-sm" type="submit" style="margin-top:10px">Test sozlamalarini saqlash</button>
+      </form>
+      <h4 class="sec">Savollar (${qs.length})</h4>
+      <div id="qlist">${qs.map((x, i) => `<div class="qcard"><b>${i + 1}. ${esc(x.text)}</b>
+        <ul>${x.options.map((o) => `<li class="${o.id === x.correct_option ? 'good' : ''}">${o.id === x.correct_option ? '✓ ' : ''}${esc(o.text)}</li>`).join('')}</ul>
+        ${x.explanation ? `<p class="muted small">${esc(x.explanation)}</p>` : ''}
+        <div class="row-gap"><button type="button" class="btn btn-ghost btn-sm" data-qe="${x.id}">Tahrirlash</button><button type="button" class="btn btn-danger btn-sm" data-qd="${x.id}">O'chirish</button></div></div>`).join('') || '<div class="empty">Savol yo\'q</div>'}</div>
+      <button type="button" class="btn btn-gold btn-sm" id="qadd">+ Savol qo'shish</button>
+      <button type="button" class="btn btn-danger btn-sm" id="qdel" style="float:right">Testni o'chirish</button>`;
+    q('#qf', el).onsubmit = async (e) => {
+      e.preventDefault(); const f = e.target;
+      try {
+        await db(client.from('quizzes').update({ title: f.title.value.trim() || 'Mavzu testi', pass_percent: Number(f.pass.value) || 80, required: f.req.value === '1', published: f.pub.checked }).eq('id', z.id));
+        Object.assign(z, { title: f.title.value, pass_percent: Number(f.pass.value), required: f.req.value === '1', published: f.pub.checked });
+        toast('Saqlandi', 'ok');
+      } catch (err) { toast(serverMsg(err), 'err'); }
+    };
+    q('#qadd', el).onclick = () => questionForm(null);
+    el.querySelectorAll('[data-qe]').forEach((b) => (b.onclick = () => questionForm(qs.find((x) => x.id === b.dataset.qe))));
+    el.querySelectorAll('[data-qd]').forEach((b) => (b.onclick = async () => {
+      if (!confirm('Savol o\'chirilsinmi? Avvalgi urinishlar natijasi saqlanadi.')) return;
+      await db(client.from('questions').update({ active: false }).eq('id', b.dataset.qd)); await refresh();
+    }));
+    q('#qdel', el).onclick = async () => {
+      if (!confirm('Test butunlay o\'chirilsinmi? Urinishlar tarixi ham o\'chadi.')) return;
+      await db(client.from('quizzes').delete().eq('id', z.id)); close();
+    };
+  };
+  const refresh = async () => { qs = await db(client.from('questions').select('*').eq('quiz_id', z.id).eq('active', true).order('position').order('created_at')); draw(); };
+  const questionForm = (x) => {
+    const opts = x ? x.options.map((o) => ({ ...o })) : [{ id: 'a', text: '' }, { id: 'b', text: '' }, { id: 'c', text: '' }];
+    let correct = x ? x.correct_option : 'a';
+    const box = document.createElement('div');
+    box.className = 'qform panel';
+    const render = () => {
+      box.innerHTML = `<div class="field"><label>Savol</label><textarea class="input" id="qt" rows="2">${esc(x?.text)}</textarea></div>
+        <label class="small muted">Variantlar (to'g'ri javobni belgilang)</label>
+        ${opts.map((o, i) => `<div class="row-gap" style="margin:6px 0"><input type="radio" name="corr" value="${o.id}" ${correct === o.id ? 'checked' : ''} aria-label="To'g'ri javob">
+          <input class="input" data-oi="${i}" value="${esc(o.text)}" placeholder="Variant ${i + 1}" style="flex:1">
+          ${opts.length > 2 ? `<button type="button" class="icon-btn" data-or="${i}" aria-label="Olib tashlash">×</button>` : ''}</div>`).join('')}
+        ${opts.length < 6 ? '<button type="button" class="btn btn-ghost btn-sm" id="oadd">+ Variant</button>' : ''}
+        <div class="field" style="margin-top:10px"><label>Izoh (natijadan keyin ko'rsatiladi)</label><input class="input" id="qx" value="${esc(x?.explanation)}"></div>
+        <div class="row-gap"><button type="button" class="btn btn-gold btn-sm" id="qsave">Saqlash</button><button type="button" class="btn btn-ghost btn-sm" id="qcancel">Bekor</button></div>`;
+      box.querySelectorAll('[data-oi]').forEach((inp) => (inp.oninput = () => { opts[+inp.dataset.oi].text = inp.value; }));
+      box.querySelectorAll('[name=corr]').forEach((r) => (r.onchange = () => { correct = r.value; }));
+      box.querySelectorAll('[data-or]').forEach((b) => (b.onclick = () => { const [rm] = opts.splice(+b.dataset.or, 1); if (rm.id === correct) correct = opts[0].id; render(); }));
+      box.querySelector('#oadd')?.addEventListener('click', () => { const used = new Set(opts.map((o) => o.id)); const id = 'abcdefgh'.split('').find((ch) => !used.has(ch)); opts.push({ id, text: '' }); render(); });
+      box.querySelector('#qcancel').onclick = () => box.remove();
+      box.querySelector('#qsave').onclick = async () => {
+        const text = box.querySelector('#qt').value.trim(), clean = opts.map((o) => ({ id: o.id, text: o.text.trim() })).filter((o) => o.text);
+        if (!text) return toast('Savol matnini kiriting', 'err');
+        if (clean.length < 2) return toast('Kamida 2 ta variant kerak', 'err');
+        if (!clean.some((o) => o.id === correct)) return toast('To\'g\'ri javobni belgilang', 'err');
+        const row = { quiz_id: z.id, text, options: clean, correct_option: correct, explanation: box.querySelector('#qx').value.trim() || null };
+        try {
+          if (x) {
+            // Tarixni saqlash uchun eski savol nofaol qilinadi, yangisi qo'shiladi
+            await db(client.from('questions').update({ active: false }).eq('id', x.id));
+            await db(client.from('questions').insert({ ...row, position: x.position }));
+          } else {
+            await db(client.from('questions').insert({ ...row, position: qs.length + 1 }));
+          }
+          toast('Savol saqlandi', 'ok'); await refresh();
+        } catch (err) { toast(serverMsg(err), 'err'); }
+      };
+    };
+    render();
+    q('#qlist', el).after(box);
+    box.querySelector('#qt').focus();
+  };
+  draw();
+}
+
+// ---------- Kurs: e'lon qilish
+async function tabPublish(el, c) {
+  const issues = await rpc(client, 'admin_course_check', { p_course: c.id });
+  const errors = issues.filter((i) => i.level === 'error');
+  el.innerHTML = `
+    <section class="panel">
+      <h3>Tekshiruv</h3>
+      ${issues.length ? `<ul class="issues">${issues.map((i) => `<li class="${i.level}"><b>${esc(i.where)}</b> — ${esc(i.text)}</li>`).join('')}</ul>`
+        : '<div class="status-box ok"><span class="ic">✓</span><div><b>Hammasi joyida</b><span>E\'lon qilingan barcha darslarda video bor, testlarda savollar bor.</span></div></div>'}
+      <p class="muted small" style="margin-top:10px">Qoralama mavzu yoki dars tayyor qismlarni chiqarishga xalaqit bermaydi — u shunchaki ko'rinmaydi.</p>
+    </section>
+    <section class="panel">
+      <h3>Sotuv holati</h3>
+      <div class="row-gap" style="margin:10px 0">${Object.entries(SALE).map(([k, [v]]) => `<button type="button" class="btn btn-sm ${c.sale_status === k ? 'btn-gold' : 'btn-ghost'}" data-sale="${k}">${v}</button>`).join('')}</div>
+      <p class="muted small">"Qabul yopiq" — yangi xarid to'xtaydi, mavjud o'quvchilar o'qishda davom etadi. "Arxiv" — sahifa ochiladi, sotuv yo'q.</p>
+    </section>
+    <section class="panel">
+      <h3>Kurs nashri</h3>
+      <label class="check"><input type="checkbox" id="cc" ${c.content_complete ? 'checked' : ''}> Barcha darslar chiqarildi (nashr yakunlangan)</label>
+      <p class="muted small" style="margin-top:8px">Belgilanmaguncha hech kim sertifikat olmaydi — bosqichma-bosqich chiqarilayotgan kursda o'quvchi oxirgi mavjud darsga yetgani uchun muddatidan oldin sertifikat olmaydi. Belgilaganingizda barcha talablarni bajarganlar avtomatik bitiradi.</p>
+    </section>`;
+  el.querySelectorAll('[data-sale]').forEach((b) => (b.onclick = async () => {
+    if (b.dataset.sale === 'on_sale' && errors.length && !confirm(`${errors.length} ta muammo bor. Baribir sotuvga chiqarilsinmi? (Muammoli elementlar o'quvchiga ko'rinmaydi)`)) return;
+    try { await db(client.from('courses').update({ sale_status: b.dataset.sale }).eq('id', c.id)); toast('Holat yangilandi', 'ok'); route(); }
+    catch (err) { toast(serverMsg(err), 'err'); }
+  }));
+  q('#cc', el).onchange = async (e) => {
+    try {
+      await db(client.from('courses').update({ content_complete: e.target.checked }).eq('id', c.id));
+      if (e.target.checked) await rpc(client, 'admin_run_jobs');
+      toast(e.target.checked ? 'Nashr yakunlandi' : 'Nashr davom etmoqda', 'ok');
+    } catch (err) { e.target.checked = !e.target.checked; toast(serverMsg(err), 'err'); }
+  };
+}
+
+async function tabStats(el, c) {
+  const s = await rpc(client, 'admin_course_stats', { p_course: c.id });
+  const max = Math.max(1, s.enrolled);
+  el.innerHTML = `
+    <div class="stats">
+      <div class="stat"><b>${s.enrolled}</b><span>Yozilgan o'quvchilar</span></div>
+      <div class="stat"><b>${s.started}</b><span>O'qishni boshlagan</span></div>
+      <div class="stat"><b>${s.quiz_passed}</b><span>Kamida bitta testdan o'tgan</span></div>
+      <div class="stat"><b>${s.completed}</b><span>Kursni tugatgan</span></div>
+    </div>
+    <section class="panel" style="margin-top:22px"><h3>Darslar bo'yicha</h3>
+      <p class="sub">"To'xtab qolgan" — hozir aynan shu element ularning navbatdagi qadami. Demo va admin faolligi hisobga olinmaydi.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Element</th><th>Bajarganlar</th><th>To'xtab qolgan</th></tr></thead>
+      <tbody>${s.items.map((i) => `<tr><td>${i.type === 'quiz' ? '✎ ' : ''}${esc(i.title)}<div class="muted small">${esc(i.module)}</div></td>
+        <td><div class="bar"><i style="width:${(i.done / max) * 100}%"></i></div> ${i.done}</td><td>${i.stuck ? `<b>${i.stuck}</b>` : '0'}</td></tr>`).join('')}</tbody></table></div>
+    </section>`;
+}
+
+// ================================================================== O'QUVCHILAR
+async function pageStudents(pane) {
+  await loadCourses();
+  const qs = new URLSearchParams(sessionStorage.getItem('sq') || '');
+  pane.innerHTML = `
+    <div class="toolbar">
+      <input class="input" id="sq" placeholder="Ism, email, telefon yoki Telegram" value="${esc(qs.get('q') || '')}" style="max-width:300px">
+      <select class="input" id="sc" style="max-width:240px"><option value="">Barcha kurslar</option>${state.courses.map((c) => `<option value="${c.id}" ${qs.get('c') === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>
+      <span class="muted small" id="scount"></span>
+      <button class="btn btn-gold btn-sm" id="imp" type="button" style="margin-left:auto">⬆ Import / biriktirish</button>
+    </div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>O'quvchi</th><th>Kurslar</th><th>Oxirgi faollik</th><th>Ro'yxatdan</th></tr></thead><tbody id="sbody"></tbody></table></div>`;
+  let t;
+  const load = async () => {
+    const p = { p_query: q('#sq', pane).value.trim() || null, p_course: q('#sc', pane).value || null };
+    sessionStorage.setItem('sq', new URLSearchParams({ q: p.p_query || '', c: p.p_course || '' }).toString());
+    const rows = await rpc(client, 'admin_students', p);
+    q('#scount', pane).textContent = `${rows.length} ta`;
+    q('#sbody', pane).innerHTML = rows.map((u) => `<tr class="click" data-u="${u.id}">
+      <td><div class="who">${avatarHTML(u)}<div><b>${esc(u.full_name || '—')}</b>${u.role === 'admin' ? ' <span class="badge soon">admin</span>' : ''}<div class="muted small">${esc(u.email)}</div></div></div></td>
+      <td>${(u.courses || []).map((c) => `<span class="badge ${c.active ? '' : 'gray'}">${esc(c.title)}</span>`).join(' ') || '<span class="muted">—</span>'}</td>
+      <td>${u.last_activity ? fmtDate(u.last_activity, true) : '—'}</td><td>${fmtDate(u.created_at)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted center">Topilmadi</td></tr>';
+    pane.querySelectorAll('[data-u]').forEach((tr) => (tr.onclick = () => { location.hash = `oquvchi/${tr.dataset.u}`; }));
+  };
+  q('#sq', pane).oninput = () => { clearTimeout(t); t = setTimeout(load, 300); };
+  q('#sc', pane).onchange = load;
+  q('#imp', pane).onclick = importModal;
+  await load();
+}
+
+function importModal() {
+  const { el, close } = openModal(`<h3>O'quvchilarni biriktirish</h3>
+    <p class="muted small">Sovg'a, stipendiya yoki oldin sotilgan kurslarni ko'chirish uchun. Ro'yxatdan o'tmaganlarga kurs ular ro'yxatdan o'tganda avtomatik beriladi.</p>
+    <form id="imf" style="margin-top:12px">
+      <div class="grid3">
+        <div class="field"><label>Kurs</label><select class="input" name="course" required>${state.courses.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></div>
+        <div class="field"><label>Kirish, kun <span class="muted">(bo'sh — doimiy)</span></label><input class="input" name="days" type="number" min="1"></div>
+        <div class="field"><label>Turi</label><select class="input" name="source"><option value="import">Ko'chirish (import)</option><option value="gift">Sovg'a / stipendiya</option><option value="admin">Admin</option></select></div>
+      </div>
+      <div class="field"><label>Emaillar (har qatorda bittadan) yoki CSV fayl</label><textarea class="input" name="emails" rows="6" placeholder="ali@gmail.com&#10;vali@mail.ru"></textarea><input type="file" accept=".csv,.txt" id="imfile" style="margin-top:6px"></div>
+      <button class="btn btn-ghost" type="button" id="imprev">Oldindan ko'rish</button>
+      <div id="imres"></div>
+    </form>`, true);
+  q('#imfile', el).onchange = async (e) => {
+    const txt = await e.target.files[0].text();
+    const emails = (txt.match(/[^\s,;"'<>]+@[^\s,;"'<>]+\.[^\s,;"'<>]+/g) || []);
+    el.querySelector('[name=emails]').value = emails.join('\n');
+  };
+  q('#imprev', el).onclick = async () => {
+    const f = q('#imf', el), emails = f.emails.value.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+    if (!emails.length) return toast('Emaillarni kiriting', 'err');
+    const rows = await rpc(client, 'admin_import_preview', { p_course: f.course.value, p_emails: emails });
+    const ok = rows.filter((r) => r.valid && !r.has_access);
+    q('#imres', el).innerHTML = `
+      <div class="tbl-wrap" style="margin:12px 0;max-height:280px;overflow:auto"><table class="tbl"><thead><tr><th>Email</th><th>Holat</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${esc(r.email)}${r.dup ? ' <span class="badge soon">dublikat — birlashtirildi</span>' : ''}</td>
+        <td>${!r.valid ? '<span class="badge red">noto\'g\'ri email</span>' : r.has_access ? '<span class="badge gray">kurs allaqachon bor — o\'tkazib yuboriladi</span>'
+          : r.user_id ? `<span class="badge">mavjud o'quvchi: ${esc(r.name || '')}</span>` : r.pending ? '<span class="badge gray">kutishda</span>' : '<span class="badge blue">yangi — ro\'yxatdan o\'tganda beriladi</span>'}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="field"><label for="imreason">Sabab</label><input class="input" id="imreason" placeholder="Masalan: 2024 yilgi guruh" required></div>
+      <button class="btn btn-gold" type="button" id="imgo" ${ok.length ? '' : 'disabled'}>${ok.length} ta o'quvchini biriktirish</button>`;
+    q('#imgo', el).onclick = async () => {
+      const reason = q('#imreason', el).value.trim();
+      if (!reason) return toast('Sababni yozing', 'err');
+      try {
+        const r = await rpc(client, 'admin_import_commit', { p_course: f.course.value, p_emails: emails, p_days: f.days.value ? Number(f.days.value) : null, p_source: f.source.value, p_reason: reason });
+        toast(`Biriktirildi: ${r.granted}, kutishda: ${r.pending}, o'tkazildi: ${r.skipped}`, 'ok'); close(); route();
+      } catch (err) { toast(serverMsg(err), 'err'); }
+    };
+  };
+}
+
+async function pageStudent(pane, uid) {
+  await loadCourses();
+  const d = await rpc(client, 'admin_student', { p_uid: uid });
+  const p = d.profile;
+  if (!p) { pane.innerHTML = '<div class="empty"><b>O\'quvchi topilmadi</b></div>'; return; }
+  pane.innerHTML = `
+    <a href="#oquvchilar" class="muted small">← O'quvchilar</a>
+    <section class="panel" style="margin-top:10px"><div class="who big">${avatarHTML(p)}<div><h2 style="margin:0">${esc(p.full_name || '—')}</h2>
+      <div class="muted small">${esc(p.email)}${p.phone ? ' · ' + esc(p.phone) : ''}${p.telegram_username ? ' · @' + esc(p.telegram_username) : ''} · ro'yxatdan: ${fmtDate(p.created_at)}</div></div></div></section>
+
+    <section class="panel"><div class="panel-head"><h3>Kirish huquqlari</h3><button class="btn btn-gold btn-sm" id="grant" type="button">+ Kurs berish</button></div>
+      ${d.entitlements.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kurs</th><th>Manba</th><th>Muddat</th><th>Holat</th><th></th></tr></thead><tbody>
+      ${d.entitlements.map((e) => `<tr><td>${esc(e.course_title)}</td><td>${esc(e.source)}${e.order ? ` · ${esc(e.order)}` : ''}</td>
+        <td>${fmtDate(e.starts_at)} → ${e.expires_at ? fmtDate(e.expires_at) : 'doimiy'}</td>
+        <td>${e.status === 'revoked' ? '<span class="badge red">yopilgan</span>' : e.active ? '<span class="badge">faol</span>' : '<span class="badge gray">muddati tugagan</span>'}</td>
+        <td class="nowrap"><button class="btn btn-ghost btn-sm" data-ext="${e.id}">Uzaytirish</button>${e.status !== 'revoked' ? ` <button class="btn btn-danger btn-sm" data-rev="${e.id}">Yopish</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">Kirish huquqi yo\'q</div>'}</section>
+
+    ${d.courses.map((cp) => `<section class="panel">
+      <div class="panel-head"><div><h3>${esc(cp.course.title)}</h3><p class="sub">${cp.done}/${cp.total} bajarildi · ${cp.percent}% · keyingi qadam: <b>${esc(cp.action_label)}</b></p></div></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Element</th><th>Holat</th><th>Nega ochilmagan?</th><th></th></tr></thead><tbody>
+      ${cp.items.map((i) => `<tr><td>${i.item_type === 'quiz' ? '✎ ' : ''}${esc(i.title)}<div class="muted small">${esc(i.module_title)}</div></td>
+        <td>${esc(({ completed: 'tugatilgan', passed: 'o\'tilgan', in_progress: `davom etmoqda (${Math.floor((i.watched_sec || 0) * 100 / (i.duration_sec || 1))}%)`, available: 'ochiq', failed: 'o\'tmagan', locked: 'yopiq', preview: 'bepul' })[i.status] || i.status)}</td>
+        <td class="small">${esc(i.lock_reason || '')}</td>
+        <td class="nowrap">${i.item_type === 'lesson' ? (i.status === 'completed' ? `<button class="btn btn-ghost btn-sm" data-unmark="${i.item_id}">Bekor qilish</button>` : `<button class="btn btn-ghost btn-sm" data-mark="${i.item_id}">Tugatilgan deb belgilash</button>`) : ''}</td></tr>`).join('')}
+      </tbody></table></div></section>`).join('')}
+
+    <section class="panel"><h3>Test urinishlari</h3>${d.attempts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Test</th><th>Natija</th><th>Sana</th><th>Versiya</th></tr></thead><tbody>
+      ${d.attempts.map((a) => `<tr><td>${esc(a.quiz)}</td><td>${a.status === 'in_progress' ? 'davom etmoqda' : `${a.percent}% ${a.passed ? '<span class="badge">o\'tdi</span>' : '<span class="badge red">o\'tmadi</span>'}`}</td><td>${fmtDate(a.at, true)}</td><td>v${a.version}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">Urinish yo\'q</div>'}</section>
+
+    <section class="panel"><h3>Buyurtmalar</h3>${d.orders.length ? d.orders.map((o) => `<div class="list-row"><span><b>${esc(o.number)}</b> · ${esc(o.course)} · ${esc(o.amount_text)}</span>${badge(ORDER, o.status)}</div>`).join('') : '<div class="empty">Buyurtma yo\'q</div>'}</section>
+    <section class="panel"><h3>O'zgarishlar jurnali</h3>${d.audit.length ? d.audit.map((a) => `<div class="list-row"><span><b>${esc(a.action)}</b> — ${esc(a.reason || '')} <span class="muted small">${esc(a.by || 'tizim')}</span></span><span class="muted small">${fmtDate(a.at, true)}</span></div>`).join('') : '<div class="empty">Yozuv yo\'q</div>'}</section>`;
+
+  const reload = () => pageStudent(pane, uid);
+  q('#grant', pane).onclick = async () => {
+    const r = await askReason('Kurs berish', `<div class="grid2"><div class="field"><label>Kurs</label><select class="input" name="course">${state.courses.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></div>
+      <div class="field"><label>Kun <span class="muted">(bo'sh — doimiy)</span></label><input class="input" name="days" type="number" min="1"></div></div>
+      <div class="field"><label>Turi</label><select class="input" name="source"><option value="gift">Sovg'a / stipendiya</option><option value="admin">Admin</option><option value="import">Ko'chirish</option></select></div>`);
+    try { await rpc(client, 'admin_grant', { p_uid: uid, p_course: r.course, p_source: r.source, p_days: r.days ? Number(r.days) : null, p_reason: r.reason }); toast('Kurs berildi', 'ok'); reload(); }
+    catch (e) { toast(serverMsg(e), 'err'); }
+  };
+  pane.querySelectorAll('[data-ext]').forEach((b) => (b.onclick = async () => {
+    const r = await askReason('Kirishni uzaytirish', '<div class="field"><label>Necha kun? <span class="muted">(bo\'sh — doimiy)</span></label><input class="input" name="days" type="number" min="1" value="30"></div>');
+    try { await rpc(client, 'admin_extend', { p_entitlement: b.dataset.ext, p_days: r.days ? Number(r.days) : null, p_reason: r.reason }); toast('Uzaytirildi', 'ok'); reload(); }
+    catch (e) { toast(serverMsg(e), 'err'); }
+  }));
+  pane.querySelectorAll('[data-rev]').forEach((b) => (b.onclick = async () => {
+    const r = await askReason('Kirishni yopish');
+    try { await rpc(client, 'admin_revoke', { p_entitlement: b.dataset.rev, p_reason: r.reason }); toast('Yopildi', 'ok'); reload(); }
+    catch (e) { toast(serverMsg(e), 'err'); }
+  }));
+  const mark = (val) => async (b) => {
+    const r = await askReason(val ? 'Darsni tugatilgan deb belgilash' : 'Tugatilganni bekor qilish');
+    try { await rpc(client, 'admin_set_lesson_complete', { p_uid: uid, p_lesson: b, p_complete: val, p_reason: r.reason }); toast('Saqlandi', 'ok'); reload(); }
+    catch (e) { toast(serverMsg(e), 'err'); }
+  };
+  pane.querySelectorAll('[data-mark]').forEach((b) => (b.onclick = () => mark(true)(b.dataset.mark)));
+  pane.querySelectorAll('[data-unmark]').forEach((b) => (b.onclick = () => mark(false)(b.dataset.unmark)));
+}
+
+// ================================================================== SOTUVLAR
+async function pageSales(pane) {
+  await loadCourses();
+  pane.innerHTML = `
+    <div id="att"></div>
+    <div id="sum" class="stats"></div>
+    <section class="panel" style="margin-top:22px">
+      <div class="toolbar">
+        <input class="input" id="oq" placeholder="Email yoki buyurtma raqami" style="max-width:240px">
+        <select class="input" id="os" style="max-width:180px"><option value="">Barcha holatlar</option>${Object.entries(ORDER).map(([k, [v]]) => `<option value="${k}">${v}</option>`).join('')}</select>
+        <select class="input" id="oc" style="max-width:200px"><option value="">Barcha kurslar</option>${state.courses.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select>
+        <input class="input" type="date" id="of" style="max-width:160px" aria-label="Sanadan"><input class="input" type="date" id="ot" style="max-width:160px" aria-label="Sanagacha">
+      </div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Buyurtma</th><th>O'quvchi</th><th>Kurs</th><th>Summa</th><th>Holat</th><th>Sana</th></tr></thead><tbody id="obody"></tbody></table></div>
+    </section>`;
+  const f = () => ({ p_query: q('#oq', pane).value.trim() || null, p_status: q('#os', pane).value || null, p_course: q('#oc', pane).value || null, p_from: q('#of', pane).value || null, p_to: q('#ot', pane).value || null });
+  const load = async () => {
+    const p = f();
+    const [rows, sum] = await Promise.all([rpc(client, 'admin_orders', p), rpc(client, 'admin_sales_summary', { p_from: p.p_from, p_to: p.p_to, p_course: p.p_course })]);
+    q('#sum', pane).innerHTML = sum.length ? sum.map((s) => `
+      <div class="stat"><b>${esc(s.net)}</b><span>Sof tushum (${esc(s.currency)}) · ${s.paid_count} ta to'lov</span></div>
+      <div class="stat"><b>${esc(s.refunds)}</b><span>Qaytarilgan (${esc(s.currency)}) · ${s.refund_count} ta</span></div>`).join('')
+      : '<div class="stat"><b>0</b><span>Haqiqiy tushum hali yo\'q (demo va admin xaridlari hisoblanmaydi)</span></div>';
+    q('#obody', pane).innerHTML = rows.map((o) => `<tr class="click" data-o="${o.id}">
+      <td><b>${esc(o.number)}</b>${o.is_test ? ' <span class="badge blue">test</span>' : ''}${o.attention && !o.attention_resolved ? ' <span class="badge red">e\'tibor</span>' : ''}</td>
+      <td>${esc(o.full_name || '')}<div class="muted small">${esc(o.email)}</div></td><td>${esc(o.course_title)}${o.kind === 'renewal' ? ' <span class="muted small">uzaytirish</span>' : ''}</td>
+      <td>${esc(o.amount_text)}</td><td>${badge(ORDER, o.status)}</td><td>${fmtDate(o.created_at, true)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted center">Buyurtma yo\'q</td></tr>';
+    pane.querySelectorAll('[data-o]').forEach((tr) => (tr.onclick = () => orderModal(rows.find((x) => x.id === tr.dataset.o), load)));
+  };
+  ['#os', '#oc', '#of', '#ot'].forEach((s) => (q(s, pane).onchange = load));
+  let t; q('#oq', pane).oninput = () => { clearTimeout(t); t = setTimeout(load, 300); };
+  await Promise.all([load(), drawAttention(q('#att', pane), load)]);
+}
+
+async function drawAttention(box, reloadOrders) {
+  const a = await rpc(client, 'admin_attention');
+  const total = a.orders.length + a.emails.length;
+  box.innerHTML = `<section class="panel attention ${total ? 'has' : ''}">
+    <div class="panel-head"><div><h3>E'tibor talab qiladi ${total ? `<span class="badge red">${total}</span>` : ''}</h3>
+      <p class="sub">Faqat avtomatik hal bo'lmagan holatlar. Navbatdagi xatlar: ${a.queued_emails}.</p></div>
+      <button class="btn btn-ghost btn-sm" id="runjobs" type="button">↻ Holatlarni qayta tekshirish</button></div>
+    ${a.orders.map((o) => `<div class="att-row"><div><b>${esc(o.number)}</b> · ${esc(o.email)} · ${esc(o.course)} · ${esc(o.amount_text)}<div class="small">${esc(o.reason)}</div><div class="muted small">${fmtDate(o.at, true)}</div></div>
+      <button class="btn btn-ghost btn-sm" data-res="${o.id}">Hal qilindi</button></div>`).join('')}
+    ${a.emails.map((e) => `<div class="att-row"><div><b>Xat yuborilmadi</b> · ${esc(e.to)} · ${esc(e.subject)}<div class="small">${esc(e.error || '')} (${e.attempts} urinish)</div></div></div>`).join('')}
+    ${!total ? '<p class="muted small">Hammasi joyida ✓</p>' : ''}
+    <details style="margin-top:10px"><summary class="muted small">Fon vazifalari holati</summary>${a.jobs.map((j) => `<div class="list-row small"><span>${esc(j.name)}</span><span>oxirgi muvaffaqiyat: ${j.last_success_at ? fmtDate(j.last_success_at, true) : '—'}${j.last_error ? ` · <span class="bad">${esc(j.last_error)}</span>` : ''}</span></div>`).join('') || '<p class="muted small">Hali ishga tushmagan</p>'}</details>
+  </section>`;
+  box.querySelector('#runjobs').onclick = async () => { try { const r = await rpc(client, 'admin_run_jobs'); toast(`Tekshirildi: ${r.reconciled} ta to'lov tiklandi`, 'ok'); await drawAttention(box, reloadOrders); reloadOrders(); } catch (e) { toast(serverMsg(e), 'err'); } };
+  box.querySelectorAll('[data-res]').forEach((b) => (b.onclick = async () => {
+    const r = await askReason('Muammo hal qilindi');
+    try { await rpc(client, 'admin_resolve_attention', { p_order: b.dataset.res, p_note: r.reason }); toast('Belgilandi', 'ok'); drawAttention(box, reloadOrders); } catch (e) { toast(serverMsg(e), 'err'); }
+  }));
+}
+
+function orderModal(o, reload) {
+  const { el, close } = openModal(`<h3>Buyurtma ${esc(o.number)}</h3>
+    <dl class="kv">
+      <dt>O'quvchi</dt><dd>${esc(o.full_name || '')} · ${esc(o.email)}</dd><dt>Kurs</dt><dd>${esc(o.course_title)} (${o.kind === 'renewal' ? 'uzaytirish' : 'xarid'})</dd>
+      <dt>Summa</dt><dd>${esc(o.amount_text)}${o.refunded_minor ? ` · qaytarilgan: ${money(o.refunded_minor, o.currency)}` : ''}</dd>
+      <dt>Holat</dt><dd>${badge(ORDER, o.status)}</dd><dt>Provayder</dt><dd>${esc(o.provider)}${o.provider_txn_id ? ' · ' + esc(o.provider_txn_id) : ''}</dd>
+      <dt>Yaratilgan</dt><dd>${fmtDate(o.created_at, true)}</dd><dt>To'langan</dt><dd>${o.paid_at ? fmtDate(o.paid_at, true) : '—'}</dd>
+      ${o.attention ? `<dt>E'tibor</dt><dd>${esc(o.attention)}</dd>` : ''}
+    </dl>
+    ${o.provider === 'test' && ['paid', 'partially_refunded'].includes(o.status) ? `<div class="notice info">Test provayderi: refund va nizoni simulyatsiya qilish (real provayderda bu provayder kabinetidan keladi).</div>
+      <div class="row-gap"><button class="btn btn-danger btn-sm" data-tr="full">To'liq refund</button><button class="btn btn-ghost btn-sm" data-tr="partial">Qisman refund (10%)</button><button class="btn btn-ghost btn-sm" data-tr="dispute">Nizo (chargeback)</button></div>` : ''}`);
+  el.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = async () => {
+    if (!confirm('Simulyatsiya qilinsinmi?')) return;
+    try {
+      const r = await rpc(client, 'admin_test_refund', { p_order: o.id, p_amount: b.dataset.tr === 'partial' ? Math.round(o.amount_minor * 0.1) : null, p_dispute: b.dataset.tr === 'dispute' });
+      toast(`Natija: ${r}`, 'ok'); close(); reload(); route();
+    } catch (e) { toast(serverMsg(e), 'err'); }
+  }));
+}
+
+// ================================================================== SOZLAMALAR
+async function pageSettings(pane) {
+  const s = (await db(client.from('app_settings').select('*').eq('id', 1)))[0];
+  const outbox = await db(client.from('email_outbox').select('to_email,subject,status,created_at,link,body,attempts,last_error').order('created_at', { ascending: false }).limit(30));
+  pane.innerHTML = `
+    <form class="panel" id="sf"><h3>Umumiy sozlamalar</h3>
+      <div class="grid2">
+        <div class="field"><label>Yordam havolasi</label><input class="input" name="support_url" value="${esc(s.support_url)}"></div>
+        <div class="field"><label>Yordam emaili</label><input class="input" name="support_email" value="${esc(s.support_email)}"></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>To'lov rejimi</label><select class="input" name="payments_mode">
+          <option value="off" ${s.payments_mode === 'off' ? 'selected' : ''}>O'chiq</option>
+          <option value="test" ${s.payments_mode === 'test' ? 'selected' : ''}>Test (faqat demo kurslar va admin)</option>
+          <option value="live" ${s.payments_mode === 'live' ? 'selected' : ''} ${s.live_provider ? '' : 'disabled'}>Real${s.live_provider ? ` (${esc(s.live_provider)})` : ' — provayder ulanmagan'}</option></select></div>
+        <div class="field"><label>Darsni tugatish chegarasi, %</label><input class="input" name="completion_threshold" type="number" min="50" max="100" value="${s.completion_threshold}"></div>
+        <div class="field"><label>Sayt manzili (xatlardagi havolalar)</label><input class="input" name="site_url" value="${esc(s.site_url)}"></div>
+      </div>
+      <h3 class="sec">Eslatmalar</h3>
+      <div class="grid3">
+        <label class="check"><input type="checkbox" name="reminders_enabled" ${s.reminders_enabled ? 'checked' : ''}> O'quv eslatmalari yoqilgan</label>
+        <div class="field"><label>Faolsizlikdan keyin, kun</label><input class="input" name="inactivity_days" type="number" min="1" max="60" value="${s.inactivity_days}"></div>
+        <div class="field"><label>Muddat tugashidan oldin, kun</label><input class="input" name="expiry_notice_days" type="number" min="1" max="60" value="${s.expiry_notice_days}"></div>
+      </div>
+      <button class="btn btn-gold" type="submit">Saqlash</button>
+    </form>
+    <section class="panel"><h3>Oxirgi xatlar</h3>
+      <p class="sub">Email xizmati ulanmaguncha xatlar navbatda turadi va ulangach yuboriladi (takrorlanmaydi).</p>
+      ${outbox.map((m) => `<details class="mail"><summary><span class="badge ${m.status === 'sent' ? '' : m.status === 'failed' ? 'red' : 'gray'}">${esc(m.status)}</span> <b>${esc(m.subject)}</b> <span class="muted small">→ ${esc(m.to_email)} · ${fmtDate(m.created_at, true)}</span></summary>
+        <p class="small">${esc(m.body)}</p>${m.link ? `<p class="small"><a class="link" href="${esc(m.link)}">${esc(m.link)}</a></p>` : ''}${m.last_error ? `<p class="small bad">${esc(m.last_error)}</p>` : ''}</details>`).join('') || '<div class="empty">Xat yo\'q</div>'}
+    </section>`;
+  q('#sf', pane).onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target;
+    try {
+      await db(client.from('app_settings').update({
+        support_url: f.support_url.value.trim() || null, support_email: f.support_email.value.trim() || null, payments_mode: f.payments_mode.value,
+        completion_threshold: Number(f.completion_threshold.value), site_url: f.site_url.value.trim(), reminders_enabled: f.reminders_enabled.checked,
+        inactivity_days: Number(f.inactivity_days.value), expiry_notice_days: Number(f.expiry_notice_days.value), updated_at: new Date().toISOString(),
+      }).eq('id', 1));
+      toast('Saqlandi', 'ok');
+    } catch (err) { toast(serverMsg(err), 'err'); }
+  };
+}
+
+// ------------------------------------------------------------------ start
 (async () => {
   try {
     ctx = await requireUser();
@@ -458,14 +790,13 @@ function lessonForm(course, l, lessons) {
     client = ctx.client;
     renderHeader(ctx.profile, 'admin');
     if (ctx.profile.role !== 'admin') {
-      root.innerHTML = `<div class="empty"><b>Bu sahifa faqat administrator uchun</b>Sizda ruxsat yo'q.<br><br><a class="btn btn-ghost btn-sm" href="/kabinet/">← Kabinetga qaytish</a></div>`;
+      root.innerHTML = '<div class="empty"><b>Bu sahifa faqat administrator uchun</b><br><br><a class="btn btn-ghost btn-sm" href="/kabinet/">← Kabinetga</a></div>';
       return;
     }
-    if (!TABS.some(([k]) => k === tab)) tab = 'umumiy';
-    await loadAll();
-    shell();
+    window.addEventListener('hashchange', route);
+    route();
   } catch (e) {
     console.error(e);
-    root.innerHTML = `<div class="empty"><b>Admin panelni yuklab bo'lmadi</b>${esc(errText(e))}<br><br><button class="btn btn-ghost btn-sm" onclick="location.reload()">Qayta yuklash</button></div>`;
+    root.innerHTML = `<div class="empty"><b>Admin panelni yuklab bo'lmadi</b>${esc(errText(e))}</div>`;
   }
 })();

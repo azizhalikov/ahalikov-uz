@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>To'lov holati — Aziz Halikov ta'lim platformasi</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a1628">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+<header class="app-top" id="appHeader"></header>
+<main class="app"><div class="wrap narrow" id="root"><div class="loader"><div class="spin"></div></div></div></main>
+<script type="module">
+import { requireUser, renderHeader, rpc, esc, serverMsg, ICON_CHECK, SUPPORT_URL } from '/assets/js/app.js';
+const root = document.getElementById('root');
+const orderId = new URLSearchParams(location.search).get('order');
+let ctx, timer, polls = 0;
+
+function card(icon, cls, title, text, actions, o) {
+  root.innerHTML = `
+    <section class="panel status-card ${cls}" aria-live="polite">
+      <div class="big-ic">${icon}</div>
+      <h1>${title}</h1>
+      <p class="muted">${text}</p>
+      <div class="actions">${actions}</div>
+      ${o ? `<dl class="facts" style="margin-top:22px;text-align:left">
+        <dt>Buyurtma</dt><dd>${esc(o.number)}</dd>
+        <dt>Kurs</dt><dd>${esc(o.course_title)}</dd>
+        <dt>Summa</dt><dd>${esc(o.amount_text)}</dd>
+      </dl>` : ''}
+      <p class="small muted" style="margin-top:16px">Savol bormi? <a class="link" target="_blank" rel="noopener" href="${SUPPORT_URL}">Yordam</a>${o ? ` — buyurtma raqamini yozing: <b>${esc(o.number)}</b>` : ''}</p>
+    </section>`;
+}
+
+async function check() {
+  let o;
+  try { o = await rpc(ctx.client, 'order_status', { p_order: orderId }); }
+  catch (e) { return card('!', 'warn', 'Holatni tekshirib bo\'lmadi', esc(serverMsg(e)) + ' Sahifa o\'zi qayta urinadi.', '', null); }
+  if (!o) return card('?', 'warn', 'Buyurtma topilmadi', 'Havola noto\'g\'ri yoki buyurtma boshqa hisobga tegishli.', '<a class="btn btn-ghost" href="/kabinet/">Kabinetga</a>', null);
+  const learn = `/oqish/?c=${encodeURIComponent(o.course_slug)}`;
+  if (o.status === 'paid' || (o.has_access && o.status !== 'pending')) {
+    clearInterval(timer);
+    return card(ICON_CHECK.replace(/16/g, '34'), 'ok', o.kind === 'renewal' ? 'Kirish muddati uzaytirildi' : 'To\'lov tasdiqlandi — kurs ochildi',
+      'Tasdiq xati emailingizga yuboriladi. Darslar sizni kutmoqda.',
+      `<a class="btn btn-gold" href="${learn}">Darsni boshlash →</a>`, o);
+  }
+  if (o.status === 'failed' || o.status === 'canceled') {
+    clearInterval(timer);
+    return card('×', 'err', o.status === 'failed' ? 'To\'lov amalga oshmadi' : 'To\'lov bekor qilindi',
+      'Hisobingizdan pul yechilmagan. Qayta urinib ko\'rishingiz mumkin.',
+      `<button class="btn btn-gold" id="retry" type="button">Qayta urinish</button> <a class="btn btn-ghost" href="/kurs/?c=${encodeURIComponent(o.course_slug)}">Kurs sahifasi</a>`, o);
+  }
+  if (o.status === 'pending') {
+    const paidAtProvider = o.provider_reported === 'paid';
+    return card('<div class="spin"></div>', 'wait', 'To\'lov tekshirilmoqda',
+      (paidAtProvider ? 'To\'lov tizimi pulni qabul qildi, biz tasdiqni kutyapmiz.' : 'To\'lov tizimidan javob kutilmoqda.') +
+      ' Odatda bir necha soniya oladi. <b>Qayta to\'lamang</b> — sahifani yopsangiz ham kurs avtomatik ochiladi.',
+      polls > 40 ? '<a class="btn btn-ghost" href="/kabinet/">Kabinetga o\'tish</a>' : '', o);
+  }
+  clearInterval(timer);
+  return card('i', 'warn', 'Buyurtma holati: ' + esc(o.status), 'Batafsil ma\'lumot uchun yordam xizmatiga yozing.', '<a class="btn btn-ghost" href="/kabinet/">Kabinetga</a>', o);
+}
+
+root.addEventListener('click', async (e) => {
+  if (e.target.id !== 'retry') return;
+  e.target.disabled = true;
+  try {
+    const o = await rpc(ctx.client, 'order_status', { p_order: orderId });
+    const page = await rpc(ctx.client, 'course_page', { p_slug: o.course_slug });
+    const n = await rpc(ctx.client, 'create_order', { p_course: page.id, p_kind: o.kind });
+    location.assign(n.provider === 'test' ? `/tolov/test/?order=${n.id}` : `/tolov/?order=${n.id}`);
+  } catch (err) { e.target.disabled = false; alertBox(serverMsg(err)); }
+});
+function alertBox(t) { root.insertAdjacentHTML('afterbegin', `<div class="notice err">${esc(t)}</div>`); }
+
+(async () => {
+  ctx = await requireUser(); if (!ctx) return;
+  renderHeader(ctx.profile);
+  if (!/^[0-9a-f-]{36}$/.test(orderId || '')) return card('?', 'warn', 'Buyurtma topilmadi', '', '<a class="btn btn-ghost" href="/kabinet/">Kabinetga</a>', null);
+  await check();
+  timer = setInterval(() => { polls++; check(); if (polls > 120) clearInterval(timer); }, 3000);
+})();
+</script>
+</body>
+</html>

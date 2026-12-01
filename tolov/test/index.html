@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TEST to'lov — ahalikov.uz</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a1628">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+<div class="test-banner" role="note">TEST REJIMI — haqiqiy pul yechilmaydi. Bu sahifa to'lov provayderini simulyatsiya qiladi.</div>
+<main class="app"><div class="wrap narrow" id="root"><div class="loader"><div class="spin"></div></div></div></main>
+<script type="module">
+import { requireUser, rpc, esc, serverMsg } from '/assets/js/app.js';
+const root = document.getElementById('root');
+const orderId = new URLSearchParams(location.search).get('order');
+
+(async () => {
+  const ctx = await requireUser(); if (!ctx) return;
+  let o;
+  try { o = await rpc(ctx.client, 'order_status', { p_order: orderId }); } catch (e) { o = null; }
+  if (!o || o.provider !== 'test') {
+    root.innerHTML = '<div class="empty"><b>Test buyurtmasi topilmadi</b><br><a class="btn btn-ghost btn-sm" href="/kabinet/">Kabinetga</a></div>';
+    return;
+  }
+  if (o.status !== 'pending') return location.replace(`/tolov/?order=${orderId}`);
+  root.innerHTML = `
+    <section class="panel test-pay">
+      <span class="eyebrow">Test to'lov tizimi</span>
+      <h1>${esc(o.amount_text)}</h1>
+      <p class="muted">${esc(o.course_title)} · buyurtma ${esc(o.number)}</p>
+      <div class="fake-card" aria-hidden="true"><span>4242 4242 4242 4242</span><span>12/30 · TEST</span></div>
+      <div class="test-actions">
+        <button class="btn btn-gold btn-block" data-o="success">To'lash (muvaffaqiyatli)</button>
+        <details><summary class="muted small">Boshqa sinov holatlari</summary>
+          <div class="test-actions" style="margin-top:10px">
+            <button class="btn btn-ghost btn-block" data-o="success_no_notify">To'landi, lekin server xabari kelmadi</button>
+            <button class="btn btn-ghost btn-block" data-o="success_duplicate">To'landi, xabar 3 marta keldi</button>
+            <button class="btn btn-danger btn-block" data-o="fail">Karta rad etildi</button>
+            <button class="btn btn-ghost btn-block" data-o="cancel">Bekor qilish</button>
+          </div>
+        </details>
+      </div>
+      <p class="small muted" style="margin-top:14px">Haqiqiy provayder (Payme/Click/Uzum) ulanganda bu sahifa o'rniga provayderning to'lov sahifasi ochiladi.</p>
+    </section>`;
+  root.querySelectorAll('[data-o]').forEach((b) => (b.onclick = async () => {
+    root.querySelectorAll('[data-o]').forEach((x) => (x.disabled = true));
+    try { await rpc(ctx.client, 'test_provider_pay', { p_order: orderId, p_outcome: b.dataset.o }); }
+    catch (e) { root.insertAdjacentHTML('afterbegin', `<div class="notice err">${esc(serverMsg(e))}</div>`); }
+    location.replace(`/tolov/?order=${orderId}`);
+  }));
+})();
+</script>
+</body>
+</html>

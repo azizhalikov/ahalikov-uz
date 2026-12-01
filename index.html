@@ -288,7 +288,7 @@ footer a:hover{color:var(--gold)}
         <h2>O'quv yo'nalishlari</h2>
         <p class="lead">Boshlang'ichdan tizimli darajagacha. Har bir kurs amaliy topshiriqlar va risk hisob-kitoblari bilan.</p>
       </div>
-      <a href="#royxat" class="btn btn-ghost">Birinchilardan bo'lib bilish</a>
+      <a href="/kurs/?c=opsionlar-asoslari" class="btn btn-ghost">Platformani sinab ko'ring (demo) →</a>
     </div>
 
     <div class="grid-3">
@@ -511,7 +511,7 @@ if (isConfigured()) {
     b.querySelector('span').textContent = 'Kabinetga o\'tish';
     document.getElementById('joinGoogleNote').textContent = 'Siz allaqachon ro\'yxatdan o\'tgansiz';
   }
-  document.querySelectorAll('[data-requal]').forEach((a) => { a.href = loggedIn ? '/kabinet/#qayta-talim' : '/kirish/?next=' + encodeURIComponent('/kabinet/#qayta-talim'); });
+  document.querySelectorAll('[data-requal]').forEach((a) => { a.href = loggedIn ? '/profil/#qayta-talim' : '/kirish/?next=' + encodeURIComponent('/profil/#qayta-talim'); });
 }
 </script>
 </body>

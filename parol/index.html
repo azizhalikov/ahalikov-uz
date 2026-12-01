@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parolni tiklash — Aziz Halikov ta'lim platformasi</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a1628">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a1628'/><text x='32' y='43' font-family='Georgia,serif' font-size='30' font-weight='700' fill='%23d4a843' text-anchor='middle'>AH</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+<div class="auth-page">
+  <main class="auth-card">
+    <a href="/" class="logo"><span class="logo-mark">AH</span><span style="text-align:left">Aziz Halikov<small>TA'LIM PLATFORMASI</small></span></a>
+    <h1 id="title">Parolni tiklash</h1>
+    <p class="sub" id="sub">Emailingizni kiriting — parolni yangilash havolasini yuboramiz.</p>
+    <div id="msg" aria-live="polite"></div>
+
+    <form id="reqForm" novalidate>
+      <div class="field"><label for="r_email">Email</label>
+        <input class="input" id="r_email" type="email" autocomplete="email" required></div>
+      <button class="btn btn-gold" type="submit" style="width:100%">Havola yuborish</button>
+    </form>
+
+    <form id="newForm" novalidate hidden>
+      <div class="field"><label for="n_pass">Yangi parol</label>
+        <input class="input" id="n_pass" type="password" autocomplete="new-password" minlength="8" required>
+        <span class="hint">Kamida 8 ta belgi</span></div>
+      <div class="field"><label for="n_pass2">Yangi parolni takrorlang</label>
+        <input class="input" id="n_pass2" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="btn btn-gold" type="submit" style="width:100%">Parolni saqlash</button>
+    </form>
+    <a href="/kirish/" class="back">← Kirish sahifasiga qaytish</a>
+  </main>
+</div>
+<script type="module">
+import { sb, isConfigured, esc } from '/assets/js/app.js';
+const $ = (id) => document.getElementById(id);
+const show = (html, kind = 'err') => { $('msg').innerHTML = `<div class="notice ${kind}">${html}</div>`; };
+const params = new URLSearchParams(location.search);
+
+(async () => {
+  if (!isConfigured()) { $('reqForm').hidden = true; return show('Tizim tez orada ishga tushadi.', 'info'); }
+  const client = await sb();
+  const { data: { session } } = await client.auth.getSession();
+  if (params.get('yangi') === '1') {
+    if (!session) {
+      show('Havola eskirgan yoki boshqa brauzerda ochilgan. Yangi havola so\'rang.');
+    } else {
+      $('reqForm').hidden = true; $('newForm').hidden = false;
+      $('title').textContent = 'Yangi parol'; $('sub').textContent = esc(session.user.email || '');
+      history.replaceState(null, '', '/parol/?yangi=1');
+    }
+  }
+  $('reqForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('r_email').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return show('Email manzilini to\'g\'ri kiriting.');
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/parol/?yangi=1` });
+    btn.disabled = false;
+    if (error && /rate|too many/i.test(error.message)) return show('Juda ko\'p urinish. Birozdan keyin qayta urinib ko\'ring.');
+    // Xavfsizlik: email mavjud-yo'qligini oshkor qilmaymiz
+    $('reqForm').hidden = true;
+    show(`Agar <b>${esc(email)}</b> bilan hisob bo'lsa, parolni yangilash havolasi yuborildi. Pochtangizni (va Spam papkasini) tekshiring.`, 'info');
+  };
+  $('newForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const p1 = $('n_pass').value, p2 = $('n_pass2').value;
+    if (p1.length < 8) return show('Parol kamida 8 ta belgidan iborat bo\'lsin.');
+    if (p1 !== p2) return show('Parollar bir xil emas.');
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const { error } = await client.auth.updateUser({ password: p1 });
+    btn.disabled = false;
+    if (error) return show('Parolni saqlab bo\'lmadi. Yangi havola so\'rab, qayta urinib ko\'ring.');
+    $('newForm').hidden = true;
+    show('Parol yangilandi. <a href="/kabinet/" style="text-decoration:underline">Kabinetga o\'tish →</a>', 'info');
+  };
+})();
+</script>
+</body>
+</html>

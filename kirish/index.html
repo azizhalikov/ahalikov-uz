@@ -14,27 +14,46 @@
 </head>
 <body>
 <div class="auth-page">
-  <div class="auth-card">
+  <main class="auth-card">
     <a href="/" class="logo"><span class="logo-mark">AH</span><span style="text-align:left">Aziz Halikov<small>TA'LIM PLATFORMASI</small></span></a>
-    <h1>Platformaga kirish</h1>
-    <p class="sub">Ro'yxatdan o'tish va kirish — bitta tugma. Parol kerak emas.</p>
+    <h1 id="title">Platformaga kirish</h1>
+    <p class="sub" id="sub">Kursingizni davom ettirish uchun kiring.</p>
 
-    <div id="msg"></div>
+    <div class="seg" role="tablist" aria-label="Kirish yoki ro'yxatdan o'tish">
+      <button role="tab" type="button" id="tabIn" aria-selected="true">Kirish</button>
+      <button role="tab" type="button" id="tabUp" aria-selected="false">Ro'yxatdan o'tish</button>
+    </div>
+
+    <div id="msg" aria-live="polite"></div>
+
+    <form id="authForm" novalidate>
+      <div class="field" id="nameField" hidden>
+        <label for="f_name">Ism familiya</label>
+        <input class="input" id="f_name" name="name" autocomplete="name" maxlength="120">
+      </div>
+      <div class="field">
+        <label for="f_email">Email</label>
+        <input class="input" id="f_email" name="email" type="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="f_pass">Parol</label>
+        <input class="input" id="f_pass" name="password" type="password" autocomplete="current-password" required minlength="8">
+        <span class="hint" id="passHint" hidden>Kamida 8 ta belgi</span>
+      </div>
+      <button class="btn btn-gold" type="submit" id="submitBtn" style="width:100%">Kirish</button>
+      <a href="/parol/" class="back" id="forgot" style="margin-top:12px">Parolni unutdingizmi?</a>
+    </form>
+
+    <div class="divider"><span>yoki</span></div>
 
     <button class="btn btn-google" id="googleBtn" type="button">
       <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-      <span id="googleTxt">Google orqali kirish</span>
+      <span id="googleTxt">Google orqali davom etish</span>
     </button>
 
-    <ul>
-      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Kurslar ochilganda birinchi bo'lib xabar olasiz</li>
-      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Sobiq o'quvchilar — bepul qayta ta'limga ariza</li>
-      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Darslar, progress va shaxsiy kabinet bir joyda</li>
-    </ul>
-
-    <p class="fine">Biz faqat ismingiz, email va rasmingizni olamiz. Hech qachon sizning nomingizdan hech narsa joylamaymiz. Kirish orqali <a href="/shartlar/" style="text-decoration:underline">foydalanish shartlari</a> va <a href="/maxfiylik/" style="text-decoration:underline">maxfiylik siyosati</a>ga rozilik bildirasiz.</p>
+    <p class="fine">Davom etish orqali <a href="/shartlar/" style="text-decoration:underline">foydalanish shartlari</a> va <a href="/maxfiylik/" style="text-decoration:underline">maxfiylik siyosati</a>ga rozilik bildirasiz.</p>
     <a href="/" class="back">← Bosh sahifaga qaytish</a>
-  </div>
+  </main>
 </div>
 
 <script type="module">
@@ -42,63 +61,96 @@ import { sb, isConfigured, safeNext, signInWithGoogle, esc } from '/assets/js/ap
 
 const params = new URLSearchParams(location.search);
 const hashParams = new URLSearchParams(location.hash.slice(1));
-const next = safeNext(params.get('next'));
-const btn = document.getElementById('googleBtn');
-const txt = document.getElementById('googleTxt');
-const msg = document.getElementById('msg');
+// Tanlangan kurs ro'yxatdan o'tish, email tasdiqlash va to'lovdan keyin ham esda qoladi
+const INTENT_KEY = 'ah_next';
+let next = params.get('next') ? safeNext(params.get('next')) : null;
+try {
+  if (next && next !== '/kabinet/') localStorage.setItem(INTENT_KEY, next);
+  if (!next) next = safeNext(localStorage.getItem(INTENT_KEY));
+} catch (_) { next = next || '/kabinet/'; }
+const goNext = () => { try { localStorage.removeItem(INTENT_KEY); } catch (_) {} location.replace(next); };
 
+const $ = (id) => document.getElementById(id);
+const msg = $('msg');
 const show = (html, kind = 'err') => { msg.innerHTML = `<div class="notice ${kind}">${html}</div>`; };
-const busy = (on, label) => { btn.disabled = on; txt.textContent = label || 'Google orqali kirish'; };
+let mode = params.get('mode') === 'signup' ? 'up' : 'in';
+
+function setMode(m) {
+  mode = m;
+  $('tabIn').setAttribute('aria-selected', String(m === 'in'));
+  $('tabUp').setAttribute('aria-selected', String(m === 'up'));
+  $('nameField').hidden = m !== 'up';
+  $('passHint').hidden = m !== 'up';
+  $('forgot').hidden = m !== 'in';
+  $('f_pass').autocomplete = m === 'up' ? 'new-password' : 'current-password';
+  $('submitBtn').textContent = m === 'up' ? 'Ro\'yxatdan o\'tish' : 'Kirish';
+  $('title').textContent = m === 'up' ? 'Ro\'yxatdan o\'tish' : 'Platformaga kirish';
+  $('sub').textContent = m === 'up' ? 'Bir daqiqada hisob yarating — tanlagan kursingizga qaytasiz.' : 'Kursingizni davom ettirish uchun kiring.';
+  msg.innerHTML = '';
+}
+$('tabIn').onclick = () => setMode('in');
+$('tabUp').onclick = () => setMode('up');
+setMode(mode);
+
+function authError(e) {
+  const m = String(e?.message || '').toLowerCase();
+  if (m.includes('invalid login')) return 'Email yoki parol noto\'g\'ri.';
+  if (m.includes('not confirmed')) return 'Email hali tasdiqlanmagan. Pochtangizdagi havolani bosing (Spam papkasini ham tekshiring).';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'Bu email bilan hisob mavjud. "Kirish" bo\'limidan foydalaning.';
+  if (m.includes('password')) return 'Parol kamida 8 ta belgidan iborat bo\'lsin.';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Juda ko\'p urinish. Birozdan keyin qayta urinib ko\'ring.';
+  if (m.includes('fetch')) return 'Internet bilan aloqa yo\'q.';
+  return 'Xatolik yuz berdi. Qayta urinib ko\'ring.';
+}
 
 async function start() {
   if (!isConfigured()) {
-    busy(true);
-    show('Kirish tizimi tez orada ishga tushadi. Hozircha yangiliklarni <a href="https://t.me/azizhalikov" target="_blank" rel="noopener" style="text-decoration:underline">Telegram kanalimizda</a> kuzating.', 'info');
+    $('authForm').hidden = true; $('googleBtn').disabled = true;
+    show('Kirish tizimi tez orada ishga tushadi.', 'info');
     return;
   }
-
-  const oauthError = params.get('error_description') || hashParams.get('error_description') || params.get('error') || hashParams.get('error');
-  const hadCode = params.has('code');
-  if (hadCode) busy(true, 'Kirilmoqda…');
-
-  let client;
-  try {
-    client = await sb();
-  } catch (e) {
-    busy(false);
-    show('Sahifa to\'liq yuklanmadi. Internetni tekshirib, sahifani yangilang.');
-    return;
-  }
-
+  const oauthError = params.get('error_description') || hashParams.get('error_description');
+  const client = await sb();
   const { data: { session } } = await client.auth.getSession();
-  if (session) {
-    location.replace(next);
-    return;
-  }
+  if (session) return goNext();
+  if (oauthError) show('Kirish amalga oshmadi: ' + esc(oauthError.replace(/\+/g, ' ')));
+  else if (params.has('code')) show('Havola eskirgan yoki boshqa brauzerda ochilgan. Qaytadan kiring.');
+  if (params.has('code') || oauthError) history.replaceState(null, '', location.pathname);
 
-  busy(false);
-  if (oauthError) {
-    show('Kirish amalga oshmadi: ' + esc(oauthError.replace(/\+/g, ' ')) + '. Qayta urinib ko\'ring.');
-  } else if (hadCode) {
-    show('Kirish yakunlanmadi. Iltimos, tugmani qayta bosing (xuddi shu brauzerda).');
-  }
-  // URL'ni tozalash (code/error parametrlarisiz)
-  if (hadCode || oauthError) history.replaceState(null, '', location.pathname + (params.get('next') ? '?next=' + encodeURIComponent(next) : ''));
+  $('authForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('f_email').value.trim(), password = $('f_pass').value, name = $('f_name').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return show('Email manzilini to\'g\'ri kiriting.');
+    if (password.length < 8) return show('Parol kamida 8 ta belgidan iborat bo\'lsin.');
+    if (mode === 'up' && name.length < 2) return show('Ismingizni kiriting.');
+    const btn = $('submitBtn'); btn.disabled = true;
+    try {
+      if (mode === 'in') {
+        const { error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        goNext();
+      } else {
+        const { data, error } = await client.auth.signUp({ email, password, options: {
+          data: { full_name: name },
+          emailRedirectTo: `${location.origin}/kirish/?next=${encodeURIComponent(next)}`,
+        } });
+        if (error) throw error;
+        if (data.session) return goNext();       // email tasdiqlash o'chirilgan bo'lsa
+        $('authForm').hidden = true;
+        show(`<b>Pochtangizni tekshiring.</b><br>${esc(email)} manziliga tasdiqlash havolasini yubordik. Havolani bosganingizdan keyin tanlagan kursingizga qaytasiz.`, 'info');
+      }
+    } catch (err) {
+      show(authError(err));
+    } finally { btn.disabled = false; }
+  };
 
-  btn.onclick = go;
-  if (params.get('go') === 'google' && !oauthError && !hadCode) go();
+  $('googleBtn').onclick = async () => {
+    $('googleBtn').disabled = true; $('googleTxt').textContent = 'Google sahifasiga o\'tilmoqda…';
+    try { await signInWithGoogle(next); }
+    catch (_) { $('googleBtn').disabled = false; $('googleTxt').textContent = 'Google orqali davom etish'; show('Google orqali kirishni boshlab bo\'lmadi.'); }
+  };
+  if (params.get('go') === 'google' && !oauthError) $('googleBtn').click();
 }
-
-async function go() {
-  busy(true, 'Google sahifasiga o\'tilmoqda…');
-  try {
-    await signInWithGoogle(next);
-  } catch (e) {
-    busy(false);
-    show('Google orqali kirishni boshlab bo\'lmadi. Birozdan keyin qayta urinib ko\'ring.');
-  }
-}
-
 start();
 </script>
 </body>

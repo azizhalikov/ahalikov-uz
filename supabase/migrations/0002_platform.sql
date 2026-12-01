@@ -1169,6 +1169,17 @@ begin
     'support_url', (public.settings()).support_url);
 end $$;
 
+-- Bitta kurs: dastur + holat (dars sahifasi uchun). Kirish huquqisiz ham ishlaydi (bepul dars / admin ko'rishi).
+create or replace function public.my_course(p_slug text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v_c public.courses;
+begin
+  if auth.uid() is null then raise exception 'auth_required'; end if;
+  select * into v_c from public.courses where slug = p_slug;
+  if v_c.id is null or (v_c.sale_status = 'draft' and not public.is_admin()) then return null; end if;
+  return public.course_progress(v_c.id, auth.uid());
+end $$;
+
 create or replace function public.my_orders()
 returns json language sql stable security definer set search_path = public as $$
   select coalesce(json_agg(json_build_object('id', o.id, 'number', public.order_code(o.number), 'course_title', c.title,
@@ -1720,6 +1731,9 @@ begin
     'public.course_progress(uuid,uuid)', 'public.course_items(uuid,uuid)', 'public.lesson_open_for(uuid,uuid)',
     'public.active_entitlement(uuid,uuid)', 'public.claim_pending_grants()', 'public.settings()'] loop
     execute 'revoke execute on function ' || f || ' from public, anon, authenticated';
+    if exists (select 1 from pg_roles where rolname = 'service_role') then
+      execute 'grant execute on function ' || f || ' to service_role';   -- Edge Function'lar uchun
+    end if;
   end loop;
   foreach f in array array[
     'public.course_page(text)', 'public.verify_certificate(text)', 'public.can_access_lesson(uuid)',
@@ -1729,7 +1743,7 @@ begin
   foreach f in array array[
     'public.enroll_free(uuid)', 'public.create_order(uuid,text)', 'public.order_status(uuid)', 'public.test_provider_pay(uuid,text)',
     'public.get_lesson(uuid)', 'public.report_progress(uuid,jsonb,int,numeric)', 'public.start_quiz(uuid)',
-    'public.save_quiz_answer(uuid,text,text)', 'public.submit_quiz(uuid)', 'public.my_dashboard()', 'public.my_orders()',
+    'public.save_quiz_answer(uuid,text,text)', 'public.submit_quiz(uuid)', 'public.my_dashboard()', 'public.my_orders()', 'public.my_course(text)',
     'public.admin_course_check(uuid)', 'public.admin_students(text,uuid)', 'public.admin_student(uuid)',
     'public.admin_grant(uuid,uuid,text,int,text)', 'public.admin_extend(uuid,int,text)', 'public.admin_revoke(uuid,text)',
     'public.admin_set_lesson_complete(uuid,uuid,boolean,text)', 'public.admin_import_preview(uuid,text[])',

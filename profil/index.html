@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Profil — Aziz Halikov ta'lim platformasi</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a1628">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a1628'/><text x='32' y='43' font-family='Georgia,serif' font-size='30' font-weight='700' fill='%23d4a843' text-anchor='middle'>AH</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+<header class="app-top" id="appHeader"></header>
+<main class="app"><div class="wrap narrow" id="root"><div class="loader"><div class="spin"></div></div></div></main>
+<script type="module">
+import { requireUser, renderHeader, rpc, esc, toast, errText, fmtDate, SUPPORT_URL, ICON_CHECK } from '/assets/js/app.js';
+const root = document.getElementById('root');
+const STATUS = { pending: ['To\'lov tekshirilmoqda', 'soon'], paid: ['To\'langan', ''], failed: ['Muvaffaqiyatsiz', 'red'], canceled: ['Bekor qilingan', 'gray'],
+  refunded: ['Qaytarilgan', 'gray'], partially_refunded: ['Qisman qaytarilgan', 'gray'], disputed: ['Ko\'rib chiqilmoqda', 'soon'] };
+
+(async () => {
+  const ctx = await requireUser(); if (!ctx) return;
+  renderHeader(ctx.profile, 'profil');
+  const p = ctx.profile;
+  const [orders, req] = await Promise.all([
+    rpc(ctx.client, 'my_orders').catch(() => []),
+    ctx.client.from('requal_applications').select('*').eq('user_id', p.id).order('created_at', { ascending: false }).limit(1),
+  ]);
+  const r = req.data?.[0];
+
+  root.innerHTML = `
+    <h1 class="page-title">Profil</h1>
+    <section class="panel" id="malumot">
+      <h2>Shaxsiy ma'lumotlar</h2>
+      <p class="sub">Sertifikatda ismingiz shu yerdagidek yoziladi.</p>
+      <form id="pf">
+        <div class="field"><label for="pf_name">Ism familiya</label><input class="input" id="pf_name" maxlength="120" value="${esc(p.full_name)}" autocomplete="name"></div>
+        <div class="field"><label for="pf_email">Email</label><input class="input" id="pf_email" value="${esc(p.email)}" readonly></div>
+        <div class="row2">
+          <div class="field"><label for="pf_phone">Telefon <span class="muted">(ixtiyoriy)</span></label><input class="input" id="pf_phone" type="tel" maxlength="32" placeholder="+998 90 123 45 67" value="${esc(p.phone)}" autocomplete="tel"></div>
+          <div class="field"><label for="pf_tg">Telegram <span class="muted">(ixtiyoriy)</span></label><input class="input" id="pf_tg" maxlength="64" placeholder="@username" value="${p.telegram_username ? '@' + esc(p.telegram_username) : ''}"></div>
+        </div>
+        <button class="btn btn-gold" type="submit">Saqlash</button>
+      </form>
+    </section>
+
+    <section class="panel" id="eslatmalar">
+      <h2>Eslatmalar</h2>
+      <label class="check"><input type="checkbox" id="rem" ${p.email_reminders !== false ? 'checked' : ''}> O'qishni davom ettirish haqida email eslatmalari</label>
+      <p class="muted small" style="margin-top:8px">To'lov, kurs ochilishi va kirish muddati haqidagi muhim xatlar baribir yuboriladi.</p>
+    </section>
+
+    <section class="panel" id="xaridlar">
+      <h2>Xaridlar tarixi</h2>
+      ${orders.length ? `<div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Buyurtma</th><th>Kurs</th><th>Summa</th><th>Sana</th><th>Holat</th><th></th></tr></thead>
+        <tbody>${orders.map((o) => `<tr>
+          <td><b>${esc(o.number)}</b></td><td>${esc(o.course_title)}${o.kind === 'renewal' ? ' <span class="muted small">(uzaytirish)</span>' : ''}</td>
+          <td>${esc(o.amount_text)}</td><td>${fmtDate(o.paid_at || o.created_at)}</td>
+          <td><span class="badge ${(STATUS[o.status] || ['', 'gray'])[1]}">${(STATUS[o.status] || [o.status])[0]}</span></td>
+          <td class="nowrap">${o.receipt_url ? `<a class="link small" href="${esc(o.receipt_url)}" target="_blank" rel="noopener">Chek</a>` : ''}
+              ${o.status === 'pending' ? `<a class="link small" href="/tolov/?order=${o.id}">Holat</a>` : ''}</td>
+        </tr>`).join('')}</tbody></table></div>
+        <p class="muted small" style="margin-top:10px">To'lov bo'yicha savol bo'lsa, <a class="link" href="${SUPPORT_URL}" target="_blank" rel="noopener">yordam xizmatiga</a> buyurtma raqamini yozing.</p>`
+      : '<div class="empty">Hali xarid yo\'q.</div>'}
+    </section>
+
+    <section class="panel" id="qayta-talim">
+      <h2>Qayta ta'lim (sobiq o'quvchilar uchun)</h2>
+      <div id="rq">${p.is_former_student ? `<div class="status-box ok"><span class="ic">${ICON_CHECK}</span><div><b>Siz tasdiqlangan sobiq o'quvchisiz</b><span>Yangi dasturlar sizga bepul beriladi.</span></div></div>`
+        : r && r.status === 'new' ? `<div class="status-box"><span class="ic">…</span><div><b>Arizangiz ko'rib chiqilmoqda</b><span>${fmtDate(r.created_at)} da yuborilgan.</span></div></div>`
+        : `${r && r.status === 'rejected' ? `<div class="notice err">Oldingi ariza tasdiqlanmadi${r.admin_note ? ': ' + esc(r.admin_note) : ''}.</div>` : ''}
+           <form id="rqf"><div class="field"><label for="rq_c">Qaysi kursda o'qigansiz?</label><input class="input" id="rq_c" required minlength="2" maxlength="200"></div>
+           <div class="field"><label for="rq_w">Qachon? <span class="muted">(taxminan)</span></label><input class="input" id="rq_w" maxlength="60"></div>
+           <button class="btn btn-ghost" type="submit">Ariza yuborish</button></form>`}</div>
+    </section>
+
+    <section class="panel"><h2>Yordam</h2><p class="muted">Savol yoki muammo bo'lsa — <a class="link" href="${SUPPORT_URL}" target="_blank" rel="noopener">Telegram orqali yozing</a>.</p></section>`;
+
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+
+  document.getElementById('pf').onsubmit = async (e) => {
+    e.preventDefault();
+    const phone = document.getElementById('pf_phone').value.trim().replace(/[^\d+\s()-]/g, '');
+    const tg = document.getElementById('pf_tg').value.trim().replace(/^@+/, '').replace(/^https?:\/\/t\.me\//i, '');
+    if (tg && !/^[A-Za-z0-9_]{4,32}$/.test(tg)) return toast('Telegram username faqat harf, raqam va _ dan iborat', 'err');
+    if (phone && phone.replace(/\D/g, '').length < 9) return toast('Telefon raqam to\'liq emas', 'err');
+    const { error } = await ctx.client.from('profiles').update({ full_name: document.getElementById('pf_name').value.trim() || null, phone: phone || null, telegram_username: tg || null }).eq('id', p.id);
+    toast(error ? errText(error) : 'Saqlandi', error ? 'err' : 'ok');
+  };
+  document.getElementById('rem').onchange = async (e) => {
+    const { error } = await ctx.client.from('profiles').update({ email_reminders: e.target.checked }).eq('id', p.id);
+    if (error) { e.target.checked = !e.target.checked; return toast(errText(error), 'err'); }
+    toast(e.target.checked ? 'Eslatmalar yoqildi' : 'Eslatmalar o\'chirildi', 'ok');
+  };
+  document.getElementById('rqf')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await ctx.client.from('requal_applications').insert({ user_id: p.id, previous_course: document.getElementById('rq_c').value.trim(), studied_when: document.getElementById('rq_w').value.trim() || null });
+    if (error) return toast(error.code === '23505' ? 'Sizda ko\'rib chiqilayotgan ariza bor' : errText(error), 'err');
+    document.getElementById('rq').innerHTML = '<div class="status-box"><span class="ic">…</span><div><b>Ariza yuborildi</b><span>Administrator tez orada ko\'rib chiqadi.</span></div></div>';
+  });
+})();
+</script>
+</body>
+</html>
