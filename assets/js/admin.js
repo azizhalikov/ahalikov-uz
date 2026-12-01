@@ -264,7 +264,17 @@ async function tabStructure(el, c) {
       const ls = lessons.filter((l) => /\/demo\.mp4$/.test(l.video_ref || ''));
       for (let i = 0; i < ls.length; i++) {
         const n = ls[i].id.slice(-1);   // seed: ...0101 → demo1.mp4 ... ...0104 → demo4.mp4
-        const blob = await (await fetch(`/supabase/demo-media/demo${n}.mp4`)).blob();
+        // Javobni tekshiramiz: video bo'lmasa (masalan, CDN xato sahifasi) — qayta urinamiz
+        let blob = null;
+        for (let a = 0; a < 3 && !blob; a++) {
+          const r = await fetch(`/supabase/demo-media/demo${n}.mp4?v=${Date.now()}`, { cache: 'no-store' });
+          const b = r.ok ? await r.blob() : null;
+          const head = b ? new Uint8Array(await b.slice(4, 8).arrayBuffer()) : null;
+          const isMp4 = head && String.fromCharCode(...head) === 'ftyp';
+          if (isMp4) blob = new Blob([b], { type: 'video/mp4' });
+          else await new Promise((res) => setTimeout(res, 1500));
+        }
+        if (!blob) throw new Error(`demo${n}.mp4 faylini yuklab bo'lmadi — qayta urinib ko'ring`);
         await db(client.storage.from('course-media').upload(ls[i].video_ref, blob, { upsert: true, contentType: 'video/mp4' }));
       }
       toast(`${ls.length} ta demo video yuklandi`, 'ok');
