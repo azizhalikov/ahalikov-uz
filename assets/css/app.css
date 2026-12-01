@@ -148,6 +148,12 @@ table.tbl{width:100%;border-collapse:collapse;font-size:.88rem}
 .lesson-body{color:var(--ink-2);font-size:1rem;line-height:1.75}
 .lesson-body p+p{margin-top:1em}
 
+/* course landing */
+.cta-box{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:22px;border-color:rgba(212,168,67,.35);background:radial-gradient(circle at 90% 10%,rgba(212,168,67,.14),transparent 55%),linear-gradient(170deg,var(--navy-800),var(--navy-900))}
+.cta-box b{font-family:var(--serif);font-size:1.2rem}
+.cta-box p{color:var(--ink-2);font-size:.94rem;max-width:620px;margin-top:.25rem}
+.lead-text{color:var(--ink-2);font-size:1.05rem;max-width:720px;margin-top:.8rem}
+
 /* auth page */
 .auth-page{min-height:100vh;display:grid;place-items:center;padding:40px 20px;position:relative;overflow:hidden}
 .auth-page::before{content:"";position:absolute;inset:-30% -20% auto auto;width:720px;height:720px;background:radial-gradient(circle,rgba(212,168,67,.15),transparent 62%);pointer-events:none}

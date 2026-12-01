@@ -104,6 +104,38 @@ export async function requireUser() {
   return { client: c, user, profile };
 }
 
+/** Sessiya bo'lsa — foydalanuvchi va profil, bo'lmasa user/profile = null (ochiq sahifalar uchun). */
+export async function optionalUser() {
+  const c = await sb();
+  if (!c) return { client: null, user: null, profile: null };
+  const { data: { session } } = await c.auth.getSession();
+  if (!session) return { client: c, user: null, profile: null };
+  const { data: profile } = await c.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  const m = session.user.user_metadata || {};
+  return {
+    client: c,
+    user: session.user,
+    profile: profile || { id: session.user.id, email: session.user.email, full_name: m.full_name || m.name || '', avatar_url: m.avatar_url || m.picture || '', role: 'student' },
+  };
+}
+
+/** Kirmagan mehmon uchun header. */
+export function renderGuestHeader(next) {
+  const el = document.getElementById('appHeader');
+  if (!el) return;
+  el.innerHTML = `
+    <div class="wrap">
+      <a href="/" class="logo" aria-label="Bosh sahifa">
+        <span class="logo-mark">AH</span>
+        <span>Aziz Halikov<small>TA'LIM PLATFORMASI</small></span>
+      </a>
+      <nav class="app-nav">
+        <a href="/" class="hide-sm">Bosh sahifa</a>
+        <a href="/kirish/?next=${encodeURIComponent(safeNext(next))}" class="btn btn-gold btn-sm">Kirish</a>
+      </nav>
+    </div>`;
+}
+
 export async function signInWithGoogle(next) {
   const c = await sb();
   if (!c) throw new Error('not configured');

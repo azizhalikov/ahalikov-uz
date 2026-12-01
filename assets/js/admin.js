@@ -78,9 +78,38 @@ function paneOverview() {
       <p class="sub">Har bir yo'nalish ochilishini kutayotganlar soni.</p>
       <div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Kurs</th><th>Holat</th><th>Kutayotganlar</th><th>Yozilganlar</th></tr></thead>
-        <tbody>${data.courses.map((c) => `<tr><td>${esc(c.title)}</td><td>${statusBadge(c.status)}</td><td><b>${wl[c.slug] || 0}</b></td><td>${data.enrollCount[c.id] || 0}</td></tr>`).join('')}</tbody>
+        <tbody>${data.courses.map((c) => `<tr><td>${esc(c.title)}</td><td>${statusBadge(c.status)}</td><td>${wl[c.slug] ? `<button class="btn btn-ghost btn-sm" type="button" data-wlc="${c.id}"><b>${wl[c.slug]}</b> — ro'yxat</button>` : '0'}</td><td>${data.enrollCount[c.id] || 0}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>`;
+  pane().querySelectorAll('[data-wlc]').forEach((b) => (b.onclick = () => openWaitlist(b.dataset.wlc)));
+}
+
+async function openWaitlist(courseId) {
+  const course = data.courses.find((c) => c.id === courseId);
+  const { el, close } = openModal('<div class="loader"><div class="spin"></div></div>');
+  const { data: rows, error } = await client.from('waitlist')
+    .select('created_at, profiles(full_name,email,phone,telegram_username)')
+    .eq('course_id', courseId).order('created_at', { ascending: false }).range(0, 4999);
+  if (error) { close(); return toast(errText(error), 'err'); }
+  const list = rows.map((r) => ({ ...(r.profiles || {}), created_at: r.created_at }));
+  el.innerHTML = `
+    <button class="x" type="button" aria-label="Yopish">×</button>
+    <h3>${esc(course.title)}</h3>
+    <p class="muted" style="font-size:.88rem;margin-bottom:14px">Ochilishini kutayotganlar: <b>${list.length}</b> ta</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-gold btn-sm" id="copyEmails" type="button">📋 Emaillarni nusxalash</button>
+      <button class="btn btn-ghost btn-sm" id="wlCsv" type="button">⬇ CSV</button>
+    </div>
+    ${list.map((u) => `<div class="list-row"><span><b>${esc(u.full_name || '—')}</b> <span class="muted" style="font-size:.84rem">${esc(u.email)}${u.phone ? ' · ' + esc(u.phone) : ''}${u.telegram_username ? ' · @' + esc(u.telegram_username) : ''}</span></span><span class="muted" style="font-size:.8rem;white-space:nowrap">${fmtDate(u.created_at)}</span></div>`).join('') || '<div class="empty">Hali hech kim yo\'q</div>'}`;
+  el.querySelector('.x').onclick = close;
+  el.querySelector('#copyEmails').onclick = async () => {
+    const txt = list.map((u) => u.email).filter(Boolean).join(', ');
+    try { await navigator.clipboard.writeText(txt); toast(`${list.length} ta email nusxalandi`, 'ok'); }
+    catch (_) { toast('Nusxalab bo\'lmadi — CSV\'dan foydalaning', 'err'); }
+  };
+  el.querySelector('#wlCsv').onclick = () => downloadCSV(
+    [['Ism', 'Email', 'Telefon', 'Telegram', 'Sana'], ...list.map((u) => [u.full_name, u.email, u.phone, u.telegram_username ? '@' + u.telegram_username : '', fmtDate(u.created_at, true)])],
+    `kutayotganlar-${course.slug}`);
 }
 
 function statusBadge(st) {
@@ -131,15 +160,19 @@ function drawUsers() {
 function exportCSV() {
   const rows = [['Ism', 'Email', 'Telefon', 'Telegram', 'Sobiq oquvchi', 'Rol', 'Qoshilgan']];
   for (const u of filteredUsers()) rows.push([u.full_name, u.email, u.phone, u.telegram_username ? '@' + u.telegram_username : '', u.is_former_student ? 'ha' : '', u.role, fmtDate(u.created_at, true)]);
+  downloadCSV(rows, 'ahalikov-foydalanuvchilar');
+}
+
+function downloadCSV(rows, name) {
   const csv = rows.map((r) => r.map((v) => {
     let s = String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = "'" + s; // Excel formula injection'dan himoya
     return '"' + s.replace(/"/g, '""') + '"';
   }).join(',')).join('\r\n');
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `ahalikov-foydalanuvchilar-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
