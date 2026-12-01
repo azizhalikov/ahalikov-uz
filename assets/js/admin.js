@@ -162,7 +162,6 @@ async function tabDetails(el, c) {
       <div class="field"><label>Uzaytirish, kun</label><input class="input" name="renewal_days" type="number" min="1" value="${c.renewal_days ?? ''}"></div>
     </div>
     <div class="grid3">
-      <label class="check"><input type="checkbox" name="certificate_enabled" ${c.certificate_enabled ? 'checked' : ''}> Sertifikat beriladi</label>
       <div class="field"><label>To'liq refundda</label><select class="input" name="refund_policy"><option value="revoke" ${c.refund_policy === 'revoke' ? 'selected' : ''}>Kirish yopiladi</option><option value="keep" ${c.refund_policy === 'keep' ? 'selected' : ''}>Kirish saqlanadi</option></select></div>
       <label class="check"><input type="checkbox" name="is_demo" ${c.is_demo ? 'checked' : ''}> Demo kurs (test to'lov)</label>
     </div>
@@ -179,7 +178,7 @@ async function tabDetails(el, c) {
       start_at: v('start_at') ? new Date(v('start_at') + 'Z').toISOString() : null, timezone: v('timezone'),
       renewal_enabled: f.elements.renewal_enabled.checked, renewal_price_minor: inputToMinor(v('renewal_price')),
       renewal_days: v('renewal_days') ? Number(v('renewal_days')) : null,
-      certificate_enabled: f.elements.certificate_enabled.checked, refund_policy: v('refund_policy'), is_demo: f.elements.is_demo.checked,
+      certificate_enabled: false, refund_policy: v('refund_policy'), is_demo: f.elements.is_demo.checked,
       updated_at: new Date().toISOString(),
     };
     if (row.start_mode === 'date' && !row.start_at) return toast('Guruhli kurs uchun boshlanish sanasini kiriting', 'err');
@@ -552,7 +551,7 @@ async function tabPublish(el, c) {
     <section class="panel">
       <h3>Kurs nashri</h3>
       <label class="check"><input type="checkbox" id="cc" ${c.content_complete ? 'checked' : ''}> Barcha darslar chiqarildi (nashr yakunlangan)</label>
-      <p class="muted small" style="margin-top:8px">Belgilanmaguncha hech kim sertifikat olmaydi — bosqichma-bosqich chiqarilayotgan kursda o'quvchi oxirgi mavjud darsga yetgani uchun muddatidan oldin sertifikat olmaydi. Belgilaganingizda barcha talablarni bajarganlar avtomatik bitiradi.</p>
+      <p class="muted small" style="margin-top:8px">Belgilanmaguncha hech kim kursni "tugatdi" deb hisoblanmaydi — bosqichma-bosqich chiqarilayotgan kursda o'quvchi oxirgi mavjud darsga yetgani uchun muddatidan oldin bitirmaydi. Belgilaganingizda barcha talablarni bajarganlar avtomatik bitiradi.</p>
     </section>`;
   el.querySelectorAll('[data-sale]').forEach((b) => (b.onclick = async () => {
     if (b.dataset.sale === 'on_sale' && errors.length && !confirm(`${errors.length} ta muammo bor. Baribir sotuvga chiqarilsinmi? (Muammoli elementlar o'quvchiga ko'rinmaydi)`)) return;

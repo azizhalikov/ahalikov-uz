@@ -2,7 +2,7 @@
 -- 0003: boshlang'ich ma'lumotlar
 --  * Bosh sahifadagi 5 yo'nalish ("Tez kunda", qabul yopiq, kontentsiz)
 --  * DEMO kurs "Optionlar asoslari": 2 mavzu × 2 qisqa video + mavzu testlari
---    (test to'lovi bilan xariddan sertifikatgacha yo'lni ko'rish uchun)
+--    (test to'lovi bilan xariddan kursni tugatishgacha yo'lni ko'rish uchun)
 -- Videolar Storage'ga alohida yuklanadi: course-media/lessons/<lesson_id>/demo.mp4
 -- Qayta ishga tushirish xavfsiz.
 -- =====================================================================
@@ -26,17 +26,17 @@ insert into public.courses (id, slug, title, subtitle, description, audience, ou
                             renewal_price_minor, renewal_days, is_demo, sort)
 values ('0d000000-0000-4000-8000-000000000001', 'optionlar-asoslari', 'Optionlar asoslari',
   'Option nima, call va put qanday ishlaydi — noldan, o''zbek tilida. (DEMO kurs: test to''lovi bilan platformani sinab ko''ring)',
-  'Bu demo kurs platforma qanday ishlashini ko''rsatadi: sotib olish, darslarni ketma-ket ochish, mavzu testlari va sertifikat.
+  'Bu demo kurs platforma qanday ishlashini ko''rsatadi: sotib olish, darslarni ketma-ket ochish va mavzu testlari.
 
 Har bir dars — 30 soniyalik test videosi. Haqiqiy pul yechilmaydi: to''lov sahifasi test rejimida ishlaydi.',
   'Optionlar bilan endi tanishayotganlar
 AQSh aksiyalari bilan ishlab, riskni cheklashni xohlaydiganlar
-Platformani xariddan sertifikatgacha sinab ko''rmoqchi bo''lganlar',
+Platformani xariddan kursni tugatishgacha sinab ko''rmoqchi bo''lganlar',
   'Option shartnomasi nima ekanini tushunasiz
 Call va put farqini aniq bilasiz
 Strike narxi va amal qilish muddati qanday ta''sir qilishini tushunasiz
-Mavzu testlaridan o''tib, sertifikat olasiz',
-  'Boshlang''ich', 49000000, 'UZS', 30, 'on_sale', true, true, true, 15000000, 30, true, 5)
+Mavzu testlaridan o''tib, kursni yakunlaysiz',
+  'Boshlang''ich', 49000000, 'UZS', 30, 'on_sale', false, true, true, 15000000, 30, true, 5)
 on conflict (slug) do nothing;
 
 insert into public.modules (id, course_id, title, position, published) values

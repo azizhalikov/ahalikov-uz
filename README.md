@@ -1,7 +1,7 @@
 # ahalikov.uz — onlayn kurs platformasi
 
 Aziz Halikovning o'zbek tilidagi ta'lim platformasi: kurs sahifasi → ro'yxatdan o'tish → to'lov →
-**avtomatik kirish** → ketma-ket ochiladigan video darslar → mavzu testlari → bitiruv va sertifikat.
+**avtomatik kirish** → ketma-ket ochiladigan video darslar → mavzu testlari → bitiruv (sertifikat berilmaydi).
 
 ## Arxitektura (sodda)
 
@@ -28,7 +28,6 @@ Aziz Halikovning o'zbek tilidagi ta'lim platformasi: kurs sahifasi → ro'yxatda
 | `/kabinet/` | "Mening kursim": bitta asosiy tugma + progress + yig'iladigan dastur |
 | `/oqish/?c=&dars=|test=` | Video pleyer + dastur, mavzu testlari |
 | `/profil/` | Ma'lumotlar, eslatmalar, xaridlar tarixi, qayta ta'lim arizasi |
-| `/sertifikat/?kod=` | Sertifikatni ommaviy tekshirish + PDF (egasi uchun) |
 | `/admin/` | Kurslar · O'quvchilar · Sotuvlar (+ Sozlamalar profil menyusida) |
 
 ## Fayllar
