@@ -424,3 +424,8 @@ h3.sec,h4.sec{margin:22px 0 12px;padding-top:16px;border-top:1px solid var(--lin
 .mail p{margin-top:6px;color:var(--ink-2)}
 .bad{color:var(--red)}
 @media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* Arxiv bo'limi (admin → dastur) */
+.arc-panel{border-style:dashed;opacity:.92}
+.arc-panel .item-list li .t b{color:var(--ink-2, #b9c3d4)}
+.vhist summary{cursor:pointer}

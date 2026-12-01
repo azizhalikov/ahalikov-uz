@@ -200,11 +200,19 @@ async function tabDetails(el, c) {
 
 // ---------- Kurs: dastur (mavzu → darslar → test)
 async function tabStructure(el, c) {
-  const [mods, lessons, quizzes] = await Promise.all([
+  const [allMods, allLessons, allQuizzes] = await Promise.all([
     db(client.from('modules').select('*').eq('course_id', c.id).order('position').order('created_at')),
     db(client.from('lessons').select('*').eq('course_id', c.id).order('position').order('created_at')),
     db(client.from('quizzes').select('*, questions(id, active)').eq('course_id', c.id)),
   ]);
+  // Arxivdagilar alohida — asosiy ro'yxatda faqat faol elementlar
+  const mods = allMods.filter((m) => !m.archived_at);
+  const lessons = allLessons.filter((l) => !l.archived_at);
+  const quizzes = allQuizzes.filter((z) => !z.archived_at);
+  const arcMods = allMods.filter((m) => m.archived_at);
+  const arcLessons = allLessons.filter((l) => l.archived_at && !arcMods.some((m) => m.id === l.module_id));
+  const arcQuizzes = allQuizzes.filter((z) => z.archived_at && !arcMods.some((m) => m.id === z.module_id));
+  const modTitle = (id) => allMods.find((m) => m.id === id)?.title || '—';
   el.innerHTML = `
     ${c.is_demo ? '<div class="notice info row-gap">Demo kurs videolari Storage\'ga yuklanmagan bo\'lsa: <button class="btn btn-ghost btn-sm" id="demoUp" type="button">Demo videolarni yuklash</button></div>' : ''}
     <div class="toolbar"><button class="btn btn-gold btn-sm" id="addMod" type="button">+ Mavzu qo'shish</button>
@@ -221,7 +229,7 @@ async function tabStructure(el, c) {
             <button class="icon-btn" data-mdown="${m.id}" ${mi === mods.length - 1 ? 'disabled' : ''} aria-label="Pastga">↓</button>
             <button class="btn btn-ghost btn-sm" data-mpub="${m.id}">${m.published ? 'Qoralamaga' : 'E\'lon qilish'}</button>
             <button class="btn btn-ghost btn-sm" data-medit="${m.id}">Nomi</button>
-            <button class="btn btn-danger btn-sm" data-mdel="${m.id}">O'chirish</button>
+            <button class="btn btn-ghost btn-sm" data-marc="${m.id}">Arxivlash</button>
           </div>
         </div>
         <ul class="item-list">
@@ -238,11 +246,20 @@ async function tabStructure(el, c) {
               <span class="muted small">${qn} savol · o'tish ${z.pass_percent}% · ${z.required ? 'majburiy' : 'mashq'}</span></span>
               ${z.published ? (qn ? '<span class="badge">e\'lon</span>' : '<span class="badge red">savol yo\'q</span>') : '<span class="badge gray">qoralama</span>'}
               <button class="btn btn-ghost btn-sm" data-qedit="${z.id}">Testni tahrirlash</button>`
-            : `<span class="t muted small">Mavzu testi yo'q</span><button class="btn btn-ghost btn-sm" data-qadd="${m.id}">+ Test qo'shish</button>`}</li>
+            : allQuizzes.some((x) => x.module_id === m.id && x.archived_at)
+              ? `<span class="t muted small">Mavzu testi arxivda</span><button class="btn btn-ghost btn-sm" data-qrestore="${allQuizzes.find((x) => x.module_id === m.id).id}">Testni tiklash</button>`
+              : `<span class="t muted small">Mavzu testi yo'q</span><button class="btn btn-ghost btn-sm" data-qadd="${m.id}">+ Test qo'shish</button>`}</li>
         </ul>
         <button class="btn btn-ghost btn-sm" data-ladd="${m.id}">+ Dars qo'shish</button>
       </section>`;
-    }).join('') || '<div class="empty">Hali mavzu yo\'q. Birinchi mavzuni qo\'shing.</div>'}`;
+    }).join('') || '<div class="empty">Hali mavzu yo\'q. Birinchi mavzuni qo\'shing.</div>'}
+    ${arcMods.length + arcLessons.length + arcQuizzes.length ? `<section class="panel mod-card arc-panel">
+      <div class="mod-head"><div><b>🗄 Arxiv</b> <span class="muted small">o'quvchilarga ko'rinmaydi · progress va natijalar saqlangan · tiklangach qoralama holatida qaytadi</span></div></div>
+      <ul class="item-list">
+        ${arcMods.map((m) => `<li><span class="muted">📁</span><span class="t"><b>${esc(m.title)}</b><span class="muted small">mavzu · ${allLessons.filter((l) => l.module_id === m.id).length} ta dars · arxivlangan ${fmtDate(m.archived_at)}</span></span><button class="btn btn-ghost btn-sm" data-mrestore="${m.id}">Tiklash</button></li>`).join('')}
+        ${arcLessons.map((l) => `<li><span class="muted">🎬</span><span class="t"><b>${esc(l.title)}</b><span class="muted small">dars · «${esc(modTitle(l.module_id))}» · arxivlangan ${fmtDate(l.archived_at)}</span></span><button class="btn btn-ghost btn-sm" data-lrestore="${l.id}">Tiklash</button></li>`).join('')}
+        ${arcQuizzes.map((z) => `<li><span class="muted">✎</span><span class="t"><b>${esc(z.title)}</b><span class="muted small">test · «${esc(modTitle(z.module_id))}» · arxivlangan ${fmtDate(z.archived_at)}</span></span><button class="btn btn-ghost btn-sm" data-qrestore="${z.id}">Tiklash</button></li>`).join('')}
+      </ul></section>` : ''}`;
 
   const reload = () => tabStructure(el, c);
   // Butun ro'yxat qayta raqamlanadi (ID'lar o'zgarmaydi — natijalar o'z darsida qoladi)
@@ -291,10 +308,25 @@ async function tabStructure(el, c) {
     if (t) { await db(client.from('modules').update({ title: t.trim() }).eq('id', id)); reload(); }
   });
   on('data-mpub', async (id) => { const m = mods.find((x) => x.id === id); await db(client.from('modules').update({ published: !m.published }).eq('id', id)); reload(); });
-  on('data-mdel', async (id) => {
+  on('data-marc', async (id) => {
     const n = lessons.filter((l) => l.module_id === id).length;
-    if (!confirm(`Mavzu${n ? ` va undagi ${n} ta dars` : ''} o'chirilsinmi? O'quvchilarning shu darslardagi progressi ham o'chadi.`)) return;
-    await db(client.from('modules').delete().eq('id', id)); reload();
+    if (!confirm(`Mavzu${n ? ` va undagi ${n} ta dars` : ''} arxivga o'tkazilsinmi?\n\nO'quvchilarga ko'rinmay qoladi. Progress va natijalar saqlanadi — pastdagi "Arxiv" bo'limidan istalgan vaqt tiklash mumkin.`)) return;
+    await db(client.from('modules').update({ archived_at: new Date().toISOString() }).eq('id', id));
+    toast('Mavzu arxivlandi', 'ok'); reload();
+  });
+  const endPos = (list) => list.reduce((mx, x) => Math.max(mx, x.position || 0), 0) + 1;
+  on('data-mrestore', async (id) => {
+    await db(client.from('modules').update({ archived_at: null, position: endPos(mods) }).eq('id', id));
+    toast('Mavzu tiklandi (qoralama holatida)', 'ok'); reload();
+  });
+  on('data-lrestore', async (id) => {
+    const l = allLessons.find((x) => x.id === id);
+    await db(client.from('lessons').update({ archived_at: null, position: endPos(lessons.filter((x) => x.module_id === l.module_id)) }).eq('id', id));
+    toast('Dars tiklandi (qoralama holatida)', 'ok'); reload();
+  });
+  on('data-qrestore', async (id) => {
+    await db(client.from('quizzes').update({ archived_at: null }).eq('id', id));
+    toast('Test tiklandi (qoralama holatida)', 'ok'); reload();
   });
   on('data-mup', async (id) => { const l = normalize(mods); await swap('modules', l, l.findIndex((x) => x.id === id), -1); });
   on('data-mdown', async (id) => { const l = normalize(mods); await swap('modules', l, l.findIndex((x) => x.id === id), 1); });
@@ -336,6 +368,9 @@ function lessonEditor(l, onDone) {
         <input type="file" accept="video/mp4,video/webm" id="lf_file" style="margin-top:8px">
         <input class="input" id="lf_bunny" placeholder="Bunny video GUID" value="${l.video_provider === 'bunny' ? esc(l.video_ref) : ''}" style="margin-top:8px" hidden>
         <div class="upbar" id="lf_up" hidden><i></i></div>
+        ${(l.video_history || []).length ? `<details class="vhist" style="margin-top:10px"><summary class="muted small">Avvalgi videolar (${l.video_history.length})</summary>
+          ${l.video_history.map((v, i) => `<div class="list-row"><span class="small">🎬 ${esc(String(v.ref).split('/').pop())} <span class="muted">· ${v.duration_sec ? fmtDuration(v.duration_sec) : '—'} · ${fmtDate(v.replaced_at)} gacha</span></span><button type="button" class="btn btn-ghost btn-sm" data-vrestore="${i}">Qaytarish</button></div>`).join('')}
+        </details>` : ''}
       </div>
       <div class="grid2">
         <div class="field"><label for="lf_d">Davomiyligi (soniya)</label><input class="input" id="lf_d" type="number" min="1" value="${l.duration_sec ?? ''}"><span class="hint">Fayl yuklanganda avtomatik aniqlanadi</span></div>
@@ -348,7 +383,7 @@ function lessonEditor(l, onDone) {
         <label class="check"><input type="checkbox" id="lf_pub" ${l.published ? 'checked' : ''}> E'lon qilingan</label>
       </div>
       <div class="row-gap"><button class="btn btn-gold" type="submit" id="lf_save">Saqlash</button>
-        <button class="btn btn-danger btn-sm" type="button" id="lf_del" style="margin-left:auto">Darsni o'chirish</button></div>
+        <button class="btn btn-ghost btn-sm" type="button" id="lf_arc" style="margin-left:auto">Darsni arxivlash</button></div>
     </form>`, true);
   const prov = q('#lf_p', el);
   const syncProv = () => { q('#lf_file', el).hidden = prov.value !== 'storage'; q('#lf_bunny', el).hidden = prov.value !== 'bunny'; };
@@ -366,10 +401,19 @@ function lessonEditor(l, onDone) {
     catch (err) { toast(serverMsg(err), 'err'); }
     e.target.value = '';
   };
-  q('#lf_del', el).onclick = async () => {
-    if (!confirm('Dars o\'chirilsinmi? O\'quvchilarning shu darsdagi progressi ham o\'chadi.')) return;
-    try { await db(client.from('lessons').delete().eq('id', l.id)); close(); onDone(); } catch (err) { toast(serverMsg(err), 'err'); }
+  q('#lf_arc', el).onclick = async () => {
+    if (!confirm('Dars arxivga o\'tkazilsinmi?\n\nO\'quvchilarga ko\'rinmay qoladi. Progress saqlanadi — "Arxiv" bo\'limidan istalgan vaqt tiklash mumkin.')) return;
+    try { await db(client.from('lessons').update({ archived_at: new Date().toISOString() }).eq('id', l.id)); toast('Dars arxivlandi', 'ok'); close(); onDone(); }
+    catch (err) { toast(serverMsg(err), 'err'); }
   };
+  el.querySelectorAll('[data-vrestore]').forEach((b) => (b.onclick = async () => {
+    const v = l.video_history[+b.dataset.vrestore];
+    if (!confirm(`"${String(v.ref).split('/').pop()}" videosi qaytarilsinmi? Joriy video ham tarixda saqlanadi.`)) return;
+    try {
+      await db(client.from('lessons').update({ video_provider: v.provider || 'storage', video_ref: v.ref, duration_sec: v.duration_sec ?? l.duration_sec }).eq('id', l.id));
+      toast('Avvalgi video qaytarildi', 'ok'); close(); onDone();
+    } catch (err) { toast(serverMsg(err), 'err'); }
+  }));
   q('#lf', el).onsubmit = async (e) => {
     e.preventDefault();
     const btn = q('#lf_save', el); btn.disabled = true;
@@ -423,7 +467,7 @@ async function quizEditor(z, onDone) {
         ${x.explanation ? `<p class="muted small">${esc(x.explanation)}</p>` : ''}
         <div class="row-gap"><button type="button" class="btn btn-ghost btn-sm" data-qe="${x.id}">Tahrirlash</button><button type="button" class="btn btn-danger btn-sm" data-qd="${x.id}">O'chirish</button></div></div>`).join('') || '<div class="empty">Savol yo\'q</div>'}</div>
       <button type="button" class="btn btn-gold btn-sm" id="qadd">+ Savol qo'shish</button>
-      <button type="button" class="btn btn-danger btn-sm" id="qdel" style="float:right">Testni o'chirish</button>`;
+      <button type="button" class="btn btn-ghost btn-sm" id="qdel" style="float:right">Testni arxivlash</button>`;
     q('#qf', el).onsubmit = async (e) => {
       e.preventDefault(); const f = e.target;
       try {
@@ -439,8 +483,9 @@ async function quizEditor(z, onDone) {
       await db(client.from('questions').update({ active: false }).eq('id', b.dataset.qd)); await refresh();
     }));
     q('#qdel', el).onclick = async () => {
-      if (!confirm('Test butunlay o\'chirilsinmi? Urinishlar tarixi ham o\'chadi.')) return;
-      await db(client.from('quizzes').delete().eq('id', z.id)); close();
+      if (!confirm('Test arxivga o\'tkazilsinmi?\n\nO\'quvchilarga ko\'rinmay qoladi, urinishlar tarixi saqlanadi. Istalgan vaqt tiklash mumkin.')) return;
+      try { await db(client.from('quizzes').update({ archived_at: new Date().toISOString() }).eq('id', z.id)); toast('Test arxivlandi', 'ok'); close(); }
+      catch (err) { toast(serverMsg(err), 'err'); }
     };
   };
   const refresh = async () => { qs = await db(client.from('questions').select('*').eq('quiz_id', z.id).eq('active', true).order('position').order('created_at')); draw(); };
