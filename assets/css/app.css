@@ -446,3 +446,17 @@ h3.sec,h4.sec{margin:22px 0 12px;padding-top:16px;border-top:1px solid var(--lin
 .aud-card svg{flex:none;color:var(--gold);margin-top:.2rem}
 .aud-card b{display:block;color:var(--ink);margin-bottom:.25rem}
 .aud-card p{color:var(--ink-2);font-size:.93rem;line-height:1.5;margin:0}
+.tg-panel{display:flex;gap:16px;align-items:flex-start}
+.tg-ic{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(42,171,238,.14);color:#2AABEE}
+.tg-body{flex:1;min-width:0}
+.tg-body h2{margin-bottom:.3rem}
+.tg-body .row-gap{margin-top:12px;align-items:center}
+.tg-chats{list-style:none;display:grid;gap:8px;margin:12px 0 6px}
+.tg-chats li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(6,14,28,.35)}
+button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--ink-2);text-decoration:underline}
+.tg-steps{list-style:none;display:grid;gap:8px;margin:10px 0 16px;padding:0}
+.tg-steps li{display:flex;gap:10px;font-size:.92rem;color:var(--ink-2);line-height:1.5}
+.tg-steps li.ok{opacity:.65}
+.tg-steps code{background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px}
+#tgBox .tg-panel{margin-bottom:20px}
+@media (max-width:600px){.tg-ic{display:none}.tg-chats li{flex-direction:column;align-items:flex-start}}

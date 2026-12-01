@@ -128,7 +128,18 @@ async function pageCourse(pane, id) {
 }
 
 // ---------- Kurs: asosiy sozlamalar
+function tgSelect(name, val, list) {
+  return `<select class="input" name="${name}"><option value="">— ulanmagan —</option>${list.map((x) =>
+    `<option value="${x.chat_id}" ${Number(val) === Number(x.chat_id) ? 'selected' : ''}>${esc(x.title || x.chat_id)}${x.can_invite ? '' : ' (taklif huquqi yo\'q!)'}</option>`).join('')}</select>`;
+}
+
 async function tabDetails(el, c) {
+  const [tgChats, tgSet] = await Promise.all([
+    db(client.from('tg_chats').select('chat_id,title,type,can_invite,bot_status').order('title'))
+      .then((r) => r.filter((x) => ['administrator', 'creator'].includes(x.bot_status))).catch(() => []),
+    db(client.from('app_settings').select('tg_admin_chat_id').eq('id', 1)).catch(() => [{}]),
+  ]);
+  const tgAdminChat = tgSet[0]?.tg_admin_chat_id;
   const local = (ts) => (ts ? new Date(ts).toISOString().slice(0, 16) : '');
   el.innerHTML = `<form id="cf" class="panel">
     <div class="grid2">
@@ -165,6 +176,12 @@ async function tabDetails(el, c) {
       <div class="field"><label>To'liq refundda</label><select class="input" name="refund_policy"><option value="revoke" ${c.refund_policy === 'revoke' ? 'selected' : ''}>Kirish yopiladi</option><option value="keep" ${c.refund_policy === 'keep' ? 'selected' : ''}>Kirish saqlanadi</option></select></div>
       <label class="check"><input type="checkbox" name="is_demo" ${c.is_demo ? 'checked' : ''}> Demo kurs (test to'lov)</label>
     </div>
+    <h3 class="sec">Telegram</h3>
+    ${tgChats.length ? `<div class="grid2">
+      <div class="field"><label>Kurs kanali</label>${tgSelect('tg_channel_id', c.tg_channel_id, tgChats.filter((x) => x.type === 'channel'))}</div>
+      <div class="field"><label>O'quvchilar guruhi</label>${tgSelect('tg_group_id', c.tg_group_id, tgChats.filter((x) => x.type !== 'channel' && Number(x.chat_id) !== Number(tgAdminChat)))}</div>
+    </div><p class="hint">To'lagan o'quvchi bot orqali shu kanal va guruhga qabul qilinadi, muddati tugaganda chiqariladi.</p>`
+      : '<p class="hint">Bot hali birorta kanal yoki guruhga admin qilinmagan. Sozlamalar → Telegram bo\'limiga qarang.</p>'}
     <button class="btn btn-gold" type="submit">Saqlash</button>
   </form>`;
   q('#cf', el).onsubmit = async (e) => {
@@ -179,6 +196,7 @@ async function tabDetails(el, c) {
       renewal_enabled: f.elements.renewal_enabled.checked, renewal_price_minor: inputToMinor(v('renewal_price')),
       renewal_days: v('renewal_days') ? Number(v('renewal_days')) : null,
       certificate_enabled: false, refund_policy: v('refund_policy'), is_demo: f.elements.is_demo.checked,
+      ...(f.elements.tg_channel_id ? { tg_channel_id: v('tg_channel_id') || null, tg_group_id: v('tg_group_id') || null } : {}),
       updated_at: new Date().toISOString(),
     };
     if (row.start_mode === 'date' && !row.start_at) return toast('Guruhli kurs uchun boshlanish sanasini kiriting', 'err');
@@ -834,6 +852,45 @@ function orderModal(o, reload) {
   }));
 }
 
+// ---------- Sozlamalar: Telegram bot
+const VAULT_URL = 'https://supabase.com/dashboard/project/notnclejeygtfdvfjtql/integrations/vault/secrets';
+async function tgSettings(el) {
+  let t;
+  try { t = await rpc(client, 'admin_tg_status'); } catch (e) { el.innerHTML = `<h3>Telegram bot</h3><div class="empty">${esc(serverMsg(e))}</div>`; return; }
+  const alive = t.last_poll_at && Date.now() - new Date(t.last_poll_at) < 120000;
+  const forums = t.chats.filter((c) => c.type === 'supergroup' && c.is_forum);
+  const step = (ok, html) => `<li class="${ok ? 'ok' : ''}"><span>${ok ? '✅' : '⬜'}</span><div>${html}</div></li>`;
+  el.innerHTML = `<h3>Telegram bot ${t.bot ? `<a class="link small" href="https://t.me/${esc(t.bot)}" target="_blank" rel="noopener">@${esc(t.bot)}</a>` : ''}
+      ${t.token ? (alive && !t.last_error ? '<span class="badge">ishlayapti</span>' : `<span class="badge red">${t.last_error ? 'xato' : 'kutilmoqda'}</span>`) : '<span class="badge gray">ulanmagan</span>'}</h3>
+    <ol class="tg-steps">
+      ${step(t.token, `<b>Bot tokeni.</b> <a class="link" href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> → /newbot → tokenni nusxalang → <a class="link" href="${VAULT_URL}" target="_blank" rel="noopener">Supabase Vault</a> → Add new secret, nomi: <code>telegram_bot_token</code>.`)}
+      ${step(!!t.bot, '<b>Bot ishga tushdi.</b> Token qo\'yilgach 5–10 soniyada bot nomi shu yerda paydo bo\'ladi.')}
+      ${step(t.chats.some((c) => c.type === 'channel'), '<b>Kurs kanali.</b> Yopiq kanal oching → Administratorlar → botni qo\'shing ("Foydalanuvchilarni taklif qilish" huquqi bilan).')}
+      ${step(t.chats.some((c) => c.type !== 'channel' && !c.is_forum), '<b>O\'quvchilar guruhi.</b> Guruh oching → botni admin qiling. Keyin kurs → "Sozlamalar va narx" → Telegram bo\'limida kanal va guruhni tanlang.')}
+      ${step(!!t.admin_chat_id, '<b>Yordam guruhi.</b> Alohida yopiq guruh oching → Sozlamalar → "Topics" (Mavzular)ni yoqing → botni admin qiling → pastda tanlang. Har bir o\'quvchiga alohida mavzu ochiladi.')}
+    </ol>
+    <div class="grid2">
+      <div class="field"><label>Yordam guruhi (Topics yoqilgan)</label><select class="input" id="tgAdmin"><option value="">— tanlanmagan —</option>
+        ${forums.map((c) => `<option value="${c.chat_id}" ${Number(c.chat_id) === Number(t.admin_chat_id) ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}
+        ${t.admin_chat_id && !forums.some((c) => Number(c.chat_id) === Number(t.admin_chat_id)) ? `<option value="${t.admin_chat_id}" selected>${t.admin_chat_id} (bot admin emas yoki Topics o'chiq!)</option>` : ''}
+      </select><span class="hint">${forums.length ? '' : 'Ro\'yxat bo\'sh: guruhda Topics yoqilmagan yoki bot admin emas.'}</span></div>
+      <div class="field"><label>Statistika</label><div class="small">Ulangan o'quvchilar: <b>${t.linked_users}</b> · Kanal/guruh a'zolari: <b>${t.members}</b> · Kutayotgan so'rovlar: <b>${t.pending}</b></div>
+        <div class="small muted">Oxirgi aloqa: ${t.last_poll_at ? fmtDate(t.last_poll_at, true) : '—'}</div></div>
+    </div>
+    ${t.last_error ? `<p class="small bad">Xato: ${esc(t.last_error)}</p>` : ''}
+    ${t.chats.length ? `<details class="mail"><summary class="small">Bot admin bo'lgan chatlar (${t.chats.length})</summary><ul class="small">${t.chats.map((c) => `<li>${c.type === 'channel' ? '📢' : c.is_forum ? '🗂' : '💬'} ${esc(c.title)} <span class="muted">${c.chat_id}${c.can_invite ? '' : ' · taklif huquqi yo\'q'}</span></li>`).join('')}</ul></details>` : ''}
+    ${t.log.length ? `<details class="mail"><summary class="small">Oxirgi xatolar (${t.log.length})</summary><ul class="small">${t.log.map((l) => `<li><span class="muted">${fmtDate(l.at, true)} · ${esc(l.method)}</span> ${esc(l.detail)}</li>`).join('')}</ul></details>` : ''}
+    <div class="row-gap" style="margin-top:10px"><button class="btn btn-ghost btn-sm" id="tgReload" type="button">Yangilash</button>
+      ${t.token ? '<button class="btn btn-ghost btn-sm" id="tgReset" type="button">Botni qayta tanish (token almashtirilganda)</button>' : ''}</div>`;
+  q('#tgAdmin', el).onchange = async (e) => {
+    try { await rpc(client, 'admin_tg_set_admin_chat', { p_chat: e.target.value || null }); toast('Saqlandi', 'ok'); tgSettings(el); }
+    catch (err) { toast(serverMsg(err), 'err'); }
+  };
+  q('#tgReload', el).onclick = () => tgSettings(el);
+  const rs = q('#tgReset', el);
+  if (rs) rs.onclick = async () => { try { await rpc(client, 'admin_tg_reset'); toast('Bot 10 soniyada qayta tanib olinadi', 'ok'); setTimeout(() => tgSettings(el), 8000); } catch (err) { toast(serverMsg(err), 'err'); } };
+}
+
 // ================================================================== SOZLAMALAR
 async function pageSettings(pane) {
   const s = (await db(client.from('app_settings').select('*').eq('id', 1)))[0];
@@ -860,11 +917,13 @@ async function pageSettings(pane) {
       </div>
       <button class="btn btn-gold" type="submit">Saqlash</button>
     </form>
+    <section class="panel" id="tgPanel"><h3>Telegram bot</h3><div class="muted small">Yuklanmoqda…</div></section>
     <section class="panel"><h3>Oxirgi xatlar</h3>
       <p class="sub">Email xizmati ulanmaguncha xatlar navbatda turadi va ulangach yuboriladi (takrorlanmaydi).</p>
       ${outbox.map((m) => `<details class="mail"><summary><span class="badge ${m.status === 'sent' ? '' : m.status === 'failed' ? 'red' : 'gray'}">${esc(m.status)}</span> <b>${esc(m.subject)}</b> <span class="muted small">→ ${esc(m.to_email)} · ${fmtDate(m.created_at, true)}</span></summary>
         <p class="small">${esc(m.body)}</p>${m.link ? `<p class="small"><a class="link" href="${esc(m.link)}">${esc(m.link)}</a></p>` : ''}${m.last_error ? `<p class="small bad">${esc(m.last_error)}</p>` : ''}</details>`).join('') || '<div class="empty">Xat yo\'q</div>'}
     </section>`;
+  tgSettings(q('#tgPanel', pane));
   q('#sf', pane).onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;
     try {

@@ -4,7 +4,7 @@ import { itemHref, syllabusHTML } from './syllabus.js';
 
 const root = document.getElementById('root');
 const params = new URLSearchParams(location.search);
-let ctx, dash, current;
+let ctx, dash, current, tg = null;
 
 function heroHTML(cp) {
   const n = cp.next;
@@ -49,6 +49,56 @@ function heroHTML(cp) {
     </section>`;
 }
 
+// ---------- Telegram: kanal, guruh va yordam
+function tgHTML() {
+  if (!tg || !tg.bot) return '';
+  const bot = `https://t.me/${encodeURIComponent(tg.bot)}`;
+  if (!tg.linked) {
+    return `<section class="panel tg-panel">
+      <div class="tg-ic" aria-hidden="true">${TG_ICON}</div>
+      <div class="tg-body">
+        <h2>Telegramni ulang</h2>
+        <p class="sub">Kurs kanali, o'quvchilar guruhi va mentor bilan aloqa Telegram orqali. Bir marta ulang — havolalar va yangiliklar o'zi keladi.</p>
+        <button class="btn btn-gold" type="button" data-tg="link">📲 Telegramni ulash</button>
+      </div></section>`;
+  }
+  const chats = tg.chats.filter((c) => c.link || c.joined);
+  return `<section class="panel tg-panel">
+    <div class="tg-ic" aria-hidden="true">${TG_ICON}</div>
+    <div class="tg-body">
+      <h2>Telegram ulangan${tg.username ? ` <span class="muted small">@${esc(tg.username)}</span>` : ''}</h2>
+      ${chats.length ? `<ul class="tg-chats">${chats.map((c) => `<li>
+          <span>${c.kind === 'channel' ? '📢' : '💬'} <b>${esc(c.title || c.course)}</b> <span class="muted small">${c.kind === 'channel' ? 'kanal' : 'guruh'} · ${esc(c.course)}</span></span>
+          ${c.joined ? '<span class="badge">a\'zosiz</span>' : `<a class="btn btn-ghost btn-sm" href="${esc(c.link)}" target="_blank" rel="noopener">Qo'shilish</a>`}
+        </li>`).join('')}</ul>
+        <p class="sub">"Qo'shilish" bosilgach Telegram'da so'rov yuboring — bot uni darhol tasdiqlaydi.</p>`
+      : '<p class="sub">Kurs kanali va guruhi ochilganda havolalar shu yerda va botda paydo bo\'ladi.</p>'}
+      <div class="row-gap">
+        <a class="btn btn-ghost btn-sm" href="${bot}?start=yordam" target="_blank" rel="noopener">💬 Mentorga yozish</a>
+        <button class="link small" type="button" data-tg="link">Boshqa akkauntni ulash</button>
+      </div>
+    </div></section>`;
+}
+
+const TG_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 2.8c.9-.3 1.7.2 1.4 1.5z"/></svg>';
+
+async function loadTg() {
+  try { tg = await rpc(ctx.client, 'tg_status'); } catch { tg = null; }
+  const box = document.getElementById('tgBox');
+  if (box) { box.innerHTML = tgHTML(); bindTg(); }
+}
+
+function bindTg() {
+  document.querySelectorAll('[data-tg="link"]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const r = await rpc(ctx.client, 'tg_link_start');
+      location.href = r.url;   // Telegram ilovasi ochiladi → "Start"
+    } catch (err) { toast(err.message?.includes('too_many') ? 'Juda ko\'p urinish. Birozdan keyin qayta bosing.' : serverMsg(err), 'err'); }
+    finally { setTimeout(() => (b.disabled = false), 1500); }
+  }));
+}
+
 function render() {
   if (!dash.courses.length) {
     root.innerHTML = `
@@ -68,6 +118,7 @@ function render() {
       ${dash.courses.map((c) => `<a href="?kurs=${encodeURIComponent(c.course.slug)}" class="pill ${c === current ? 'on' : ''}" ${c === current ? 'aria-current="page"' : ''}>${esc(c.course.title)} <span class="muted">${c.percent}%</span></a>`).join('')}
     </nav>` : ''}
     ${heroHTML(current)}
+    <div id="tgBox">${tgHTML()}</div>
     <section class="panel">
       <div class="panel-head"><div><h2>Kurs dasturi</h2><p class="sub">Har bir dars oldingisini tugatgach ochiladi.</p></div></div>
       ${current.items.length ? syllabusHTML(current.course, current.items, current.next?.item_id) : '<div class="empty">Darslar tez orada qo\'shiladi.</div>'}
@@ -90,6 +141,9 @@ function render() {
     renderHeader(ctx.profile, 'kabinet');
     dash = await rpc(ctx.client, 'my_dashboard');
     render();
+    loadTg();
+    // Telegram'dan qaytganda holatni yangilash
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tg?.bot) loadTg(); });
   } catch (e) {
     console.error(e);
     root.innerHTML = `<div class="empty"><b>Ma'lumotlarni yuklab bo'lmadi</b>${esc(serverMsg(e))}<br><br><button class="btn btn-ghost btn-sm" onclick="location.reload()">Qayta yuklash</button> <a class="btn btn-ghost btn-sm" href="${SUPPORT_URL}" target="_blank" rel="noopener">Yordam</a></div>`;
