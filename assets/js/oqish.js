@@ -145,7 +145,7 @@ async function showLesson(id) {
   shell(`
     ${L.preview ? '<div class="notice info">Admin ko\'rish rejimi — progress va statistika yozilmaydi.</div>' : ''}
     ${!L.tracking && !L.preview ? `<div class="notice info">Bu bepul tanishuv darsi. Progressni saqlash va keyingi darslar uchun <a class="link" href="/kurs/?c=${encodeURIComponent(slug)}">kursga yoziling</a>.</div>` : ''}
-    <div class="player" id="player">${L.video_provider === 'storage' && L.video_ref ? '<div class="loader"><div class="spin"></div></div>'
+    <div class="player" id="player">${['storage', 'bunny'].includes(L.video_provider) && L.video_ref ? '<div class="loader"><div class="spin"></div></div>'
       : '<div class="player-empty">Video tez orada joylanadi</div>'}</div>
     <div class="lesson-bar">
       <span id="saveState" class="save-state" aria-live="polite">${L.completed ? `${ICON_CHECK} Dars tugatilgan` : L.tracking ? 'Progress avtomatik saqlanadi' : ''}</span>
@@ -166,6 +166,7 @@ async function showLesson(id) {
   }));
 
   if (L.video_provider === 'storage' && L.video_ref) await mountVideo(L);
+  else if (L.video_provider === 'bunny' && L.video_ref) await mountBunny(L);
 }
 
 function navHTML(L, nextHref) {
@@ -190,10 +191,7 @@ async function mountVideo(L) {
     <div class="wm" id="wm" aria-hidden="true">${esc(ctx.profile.email || '')}</div>`;
   const v = document.getElementById('vid');
 
-  // Suv belgisi: o'quvchi emaili vaqti-vaqti bilan joyini o'zgartiradi (ekran yozuvida ham ko'rinadi)
-  const wm = document.getElementById('wm');
-  const moveWm = () => { wm.style.left = `${5 + Math.random() * 60}%`; wm.style.top = `${8 + Math.random() * 70}%`; };
-  moveWm(); const wmTimer = setInterval(moveWm, 12000);
+  startWatermark();
 
   v.addEventListener('loadedmetadata', () => {
     if (L.position_sec > 3 && L.position_sec < (v.duration || L.duration_sec) - 3) {
@@ -214,6 +212,65 @@ async function mountVideo(L) {
     } catch (e) { box.insertAdjacentHTML('beforeend', `<div class="notice err">${esc(serverMsg(e))}</div>`); }
   });
 
+  attachTracker(v, L);
+}
+
+// Suv belgisi: o'quvchi emaili vaqti-vaqti bilan joyini o'zgartiradi (ekran yozuvida ham ko'rinadi)
+function startWatermark() {
+  const wm = document.getElementById('wm');
+  const moveWm = () => { wm.style.left = `${5 + Math.random() * 60}%`; wm.style.top = `${8 + Math.random() * 70}%`; };
+  moveWm(); const t = setInterval(moveWm, 12000);
+  window.addEventListener('pagehide', () => clearInterval(t), { once: true });
+}
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`)) return res();
+    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+  });
+}
+
+// Bunny pleeri (iframe) uchun <video>ga o'xshash adapter — Tracker o'zgarishsiz ishlaydi
+class EmbedVideo {
+  constructor(player) {
+    Object.assign(this, { player, currentTime: 0, paused: true, seeking: false, duration: 0, ls: {} });
+    this.playbackRate = 2;   // pleerdagi tezlik noma'lum: server 2x gacha qabul qiladi
+    const emit = (k) => (this.ls[k] || []).forEach((fn) => fn());
+    player.on('timeupdate', (d) => { this.currentTime = +d.seconds || 0; this.duration = +d.duration || this.duration; emit('timeupdate'); });
+    player.on('play', () => { this.paused = false; emit('play'); });
+    player.on('pause', () => { this.paused = true; emit('pause'); });
+    player.on('ended', () => { this.paused = true; emit('ended'); });
+    player.on('seeked', () => emit('seeking'));
+  }
+  addEventListener(k, fn) { (this.ls[k] ||= []).push(fn); }
+  removeEventListener(k, fn) { this.ls[k] = (this.ls[k] || []).filter((f) => f !== fn); }
+}
+
+async function mountBunny(L) {
+  const box = document.getElementById('player');
+  let E;
+  try {
+    [E] = await Promise.all([rpc(ctx.client, 'lesson_embed', { p_lesson: L.id }), loadScript('/assets/vendor/playerjs-0.1.0.js')]);
+  } catch (e) {
+    box.innerHTML = `<div class="player-empty">Videoni yuklab bo'lmadi. <button class="btn btn-ghost btn-sm" onclick="location.reload()">Qayta urinish</button></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="embed-wrap"><iframe id="bvid" src="${esc(E.url)}" loading="eager" title="${esc(L.title)}"
+      allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    <div class="wm" id="wm" aria-hidden="true">${esc(ctx.profile.email || '')}</div>`;
+  startWatermark();
+  const player = new window.playerjs.Player(document.getElementById('bvid'));
+  player.on('ready', () => {
+    const v = new EmbedVideo(player);
+    if (L.position_sec > 3 && L.position_sec < (L.duration_sec || 0) - 3) {
+      player.setCurrentTime(L.position_sec); v.currentTime = L.position_sec;
+      toast(`${fmtTime(L.position_sec)} dan davom etmoqda`);
+    }
+    attachTracker(v, L);
+  });
+}
+
+function attachTracker(v, L) {
   if (!L.tracking) return;
   const state = document.getElementById('saveState'), pctEl = document.getElementById('watchPct');
   let completed = L.completed;
@@ -241,7 +298,6 @@ async function mountVideo(L) {
       state.className = 'save-state warn';
     },
   });
-  window.addEventListener('pagehide', () => clearInterval(wmTimer), { once: true });
 }
 
 function shellSide(container, currentId) {

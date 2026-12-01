@@ -361,11 +361,16 @@ function lessonEditor(l, onDone) {
       <div class="field"><label for="lf_t">Dars nomi</label><input class="input" id="lf_t" required maxlength="200" value="${esc(l.title)}"></div>
       <div class="field"><label>Video</label>
         <div class="row-gap"><select class="input" id="lf_p" style="max-width:220px">
-          <option value="storage" ${l.video_provider !== 'bunny' ? 'selected' : ''}>Fayl yuklash (xususiy)</option>
-          <option value="bunny" ${l.video_provider === 'bunny' ? 'selected' : ''}>Bunny Stream video ID</option></select>
+          <option value="bunny" ${l.video_provider !== 'storage' ? 'selected' : ''}>Bunny Stream (tavsiya)</option>
+          <option value="storage" ${l.video_provider === 'storage' ? 'selected' : ''}>Fayl yuklash (kichik videolar)</option></select>
           <span class="muted small" id="lf_cur">${l.video_ref ? `Joriy: ${esc(l.video_ref.split('/').pop())}` : 'Video yo\'q'}</span></div>
         <input type="file" accept="video/mp4,video/webm" id="lf_file" style="margin-top:8px">
-        <input class="input" id="lf_bunny" placeholder="Bunny video GUID" value="${l.video_provider === 'bunny' ? esc(l.video_ref) : ''}" style="margin-top:8px" hidden>
+        <div id="lf_bunnybox" hidden style="margin-top:8px">
+          <div class="row-gap"><select class="input" id="lf_bsel" style="flex:1"><option value="">Bunny kutubxonasidan videoni tanlang…</option></select>
+            <button type="button" class="btn btn-ghost btn-sm" id="lf_brefresh">↻</button></div>
+          <input class="input" id="lf_bunny" placeholder="yoki video ID (GUID) ni qo'lda kiriting" value="${l.video_provider === 'bunny' ? esc(l.video_ref || '') : ''}" style="margin-top:8px">
+          <span class="hint" id="lf_bhint">Videoni avval Bunny panelida yuklang: dash.bunny.net → Stream → kutubxona → Upload. Davomiylik avtomatik olinadi.</span>
+        </div>
         <div class="upbar" id="lf_up" hidden><i></i></div>
         ${(l.video_history || []).length ? `<details class="vhist" style="margin-top:10px"><summary class="muted small">Avvalgi videolar (${l.video_history.length})</summary>
           ${l.video_history.map((v, i) => `<div class="list-row"><span class="small">🎬 ${esc(String(v.ref).split('/').pop())} <span class="muted">· ${v.duration_sec ? fmtDuration(v.duration_sec) : '—'} · ${fmtDate(v.replaced_at)} gacha</span></span><button type="button" class="btn btn-ghost btn-sm" data-vrestore="${i}">Qaytarish</button></div>`).join('')}
@@ -385,7 +390,36 @@ function lessonEditor(l, onDone) {
         <button class="btn btn-ghost btn-sm" type="button" id="lf_arc" style="margin-left:auto">Darsni arxivlash</button></div>
     </form>`, true);
   const prov = q('#lf_p', el);
-  const syncProv = () => { q('#lf_file', el).hidden = prov.value !== 'storage'; q('#lf_bunny', el).hidden = prov.value !== 'bunny'; };
+  const syncProv = () => { q('#lf_file', el).hidden = prov.value !== 'storage'; q('#lf_bunnybox', el).hidden = prov.value !== 'bunny'; if (prov.value === 'bunny') loadBunny(); };
+  const bstatus = (v) => v.status === 4 ? '' : v.status === 5 ? ' · ⚠ xato' : ` · tayyorlanmoqda ${v.encode_progress || 0}%`;
+  let bunnyLoaded = false;
+  const loadBunny = async (force) => {
+    if (bunnyLoaded && !force) return;
+    const sel = q('#lf_bsel', el), hint = q('#lf_bhint', el);
+    try {
+      const list = await rpc(client, 'admin_bunny_videos', {});
+      bunnyLoaded = true;
+      const cur = q('#lf_bunny', el).value.trim();
+      sel.innerHTML = '<option value="">Bunny kutubxonasidan videoni tanlang…</option>' + list.map((v) =>
+        `<option value="${esc(v.guid)}" data-len="${v.length || ''}" ${v.guid === cur ? 'selected' : ''}>${esc(v.title)} · ${v.length ? fmtDuration(v.length) : '—'}${bstatus(v)}</option>`).join('');
+      if (!list.length) hint.textContent = 'Kutubxonada hali video yo\'q. dash.bunny.net → Stream → kutubxona → Upload.';
+    } catch (e) {
+      hint.textContent = String(e.message || '').includes('bunny_not_configured')
+        ? 'Bunny hali ulanmagan (kutubxona ID yoki API kalit yo\'q). Video ID ni qo\'lda kiritishingiz mumkin.'
+        : 'Bunny ro\'yxatini olib bo\'lmadi: ' + serverMsg(e);
+    }
+  };
+  q('#lf_brefresh', el).onclick = () => loadBunny(true);
+  q('#lf_bsel', el).onchange = (e) => {
+    const o = e.target.selectedOptions[0]; if (!o?.value) return;
+    q('#lf_bunny', el).value = o.value;
+    if (o.dataset.len) q('#lf_d', el).value = o.dataset.len;
+    if (!q('#lf_t', el).value.trim() || /^\d+-dars$/.test(q('#lf_t', el).value.trim())) q('#lf_t', el).value = o.textContent.split(' · ')[0];
+  };
+  q('#lf_bunny', el).onchange = async (e) => {
+    const g = e.target.value.trim(); if (!/^[0-9a-f-]{36}$/i.test(g)) return;
+    try { const v = await rpc(client, 'admin_bunny_video', { p_guid: g }); if (v.length) q('#lf_d', el).value = v.length; } catch (_) {}
+  };
   prov.onchange = syncProv; syncProv();
   const drawAtts = () => {
     q('#lf_atts', el).innerHTML = atts.map((a, i) => `<div class="list-row"><span>📄 ${esc(a.name)}</span><button type="button" class="btn btn-danger btn-sm" data-ad="${i}">×</button></div>`).join('');
