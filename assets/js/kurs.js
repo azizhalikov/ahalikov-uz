@@ -35,6 +35,8 @@ function render() {
   const startText = p.start_mode === 'date'
     ? `${p.start_text} (${p.timezone === 'Asia/Tashkent' ? 'Toshkent vaqti' : esc(p.timezone)})` : (p.price_minor > 0 ? 'To\'lovdan keyin darhol' : 'Ro\'yxatdan o\'tgach darhol');
   const aud = lines(p.audience), out = lines(p.outcomes);
+  // Narx hali qo'yilmagan, sotuvga chiqmagan kurs "Bepul" bo'lib ko'rinmasin
+  const priceText = p.price_minor === 0 && p.sale_status !== 'on_sale' ? 'Narxi tez orada' : p.price_text;
   const firstFree = p.syllabus.flatMap((m) => m.items).find((i) => i.type === 'lesson' && i.free);
 
   root.innerHTML = `
@@ -56,7 +58,7 @@ function render() {
       </div>
       <aside class="buy-card" aria-label="Xarid">
         ${p.cover_url ? `<img class="cover" src="${esc(p.cover_url)}" alt="">` : ''}
-        <div class="price">${esc(p.price_text)}</div>
+        <div class="price">${esc(priceText)}</div>
         <dl class="facts">
           <dt>Kirish muddati</dt><dd>${accessText}</dd>
           <dt>Boshlanishi</dt><dd>${startText}</dd>
@@ -89,7 +91,7 @@ function render() {
       </section>
     </div>
     <div class="sticky-cta">
-      <div><b>${esc(p.price_text)}</b><span class="muted small">${accessText}</span></div>
+      <div><b>${esc(priceText)}</b><span class="muted small">${accessText}</span></div>
       ${ctaButton()}
     </div>`;
 
