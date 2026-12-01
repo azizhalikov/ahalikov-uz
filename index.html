@@ -9,6 +9,7 @@
 <meta property="og:title" content="Aziz Halikov — Halol moliyaviy ta'lim">
 <meta property="og:description" content="AQSh aksiyalari, portfel va risk menejmenti bo'yicha tizimli ta'lim. O'zbek tilida.">
 <meta property="og:url" content="https://ahalikov.uz">
+<meta property="og:image" content="https://ahalikov.uz/img/aziz-halikov.jpg">
 <meta name="theme-color" content="#0a1628">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230a1628'/><text x='32' y='43' font-family='Georgia,serif' font-size='30' font-weight='700' fill='%23d4a843' text-anchor='middle'>AH</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,7 +120,9 @@ section{padding:110px 0;position:relative}
 /* AUTHOR */
 .author{display:grid;grid-template-columns:.85fr 1.15fr;gap:70px;align-items:center}
 .portrait{aspect-ratio:4/5;border-radius:26px;background:linear-gradient(160deg,var(--navy-700),var(--navy-900));border:1px solid var(--line);display:grid;place-items:center;position:relative;overflow:hidden}
-.portrait .mono{font-family:var(--serif);font-size:7rem;color:var(--gold);opacity:.9}
+.portrait picture,.portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.portrait::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(6,14,28,.85));pointer-events:none}
+.portrait .cap{z-index:1}
 .portrait .cap{position:absolute;left:20px;right:20px;bottom:20px;padding:16px 18px;border-radius:14px;background:rgba(6,14,28,.75);backdrop-filter:blur(8px);border:1px solid var(--line);font-size:.88rem;color:var(--ink-2)}
 .portrait .cap b{display:block;color:var(--ink);font-size:1rem}
 .timeline{margin-top:2rem;display:grid;gap:0;border-left:1px solid var(--line);padding-left:26px}
@@ -377,7 +380,10 @@ footer a:hover{color:var(--gold)}
 <section id="muallif">
   <div class="wrap author">
     <div class="portrait rv">
-      <span class="mono">AH</span>
+      <picture>
+        <source srcset="img/aziz-halikov.webp" type="image/webp">
+        <img src="img/aziz-halikov.jpg" alt="Aziz Halikov — treyder va moliyaviy ta'lim muallifi" width="960" height="1200" loading="lazy" decoding="async">
+      </picture>
       <div class="cap"><b>Aziz Halikov</b>Treyder va moliyaviy ta'lim muallifi</div>
     </div>
     <div class="rv">
