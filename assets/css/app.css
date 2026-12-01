@@ -434,3 +434,8 @@ h3.sec,h4.sec{margin:22px 0 12px;padding-top:16px;border-top:1px solid var(--lin
 .player .embed-wrap{position:absolute;inset:0}
 .player .embed-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .player .wm{pointer-events:none}
+.syl-mod ul:empty{display:none}
+.syl-plan li{color:var(--ink-2)}
+.mod-plan{margin-top:10px}
+.mod-plan summary{cursor:pointer}
+.mod-plan textarea{margin-top:8px;width:100%}

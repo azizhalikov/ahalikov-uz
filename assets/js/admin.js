@@ -250,6 +250,10 @@ async function tabStructure(el, c) {
               : `<span class="t muted small">Mavzu testi yo'q</span><button class="btn btn-ghost btn-sm" data-qadd="${m.id}">+ Test qo'shish</button>`}</li>
         </ul>
         <button class="btn btn-ghost btn-sm" data-ladd="${m.id}">+ Dars qo'shish</button>
+        <details class="mod-plan"><summary class="muted small">Mavzu rejasi${m.summary ? ` · ${m.summary.split('\n').filter((x) => x.trim()).length} band` : ''} — darslar yuklanmaguncha kurs sahifasida ko'rinadi</summary>
+          <textarea class="input" rows="5" data-mplantext="${m.id}" placeholder="Har qatorga bitta mavzu">${esc(m.summary || '')}</textarea>
+          <button class="btn btn-ghost btn-sm" data-mplan="${m.id}" style="margin-top:6px">Rejani saqlash</button>
+        </details>
       </section>`;
     }).join('') || '<div class="empty">Hali mavzu yo\'q. Birinchi mavzuni qo\'shing.</div>'}
     ${arcMods.length + arcLessons.length + arcQuizzes.length ? `<section class="panel mod-card arc-panel">
@@ -305,6 +309,10 @@ async function tabStructure(el, c) {
   on('data-medit', async (id) => {
     const m = mods.find((x) => x.id === id); const t = prompt('Mavzu nomi:', m.title);
     if (t) { await db(client.from('modules').update({ title: t.trim() }).eq('id', id)); reload(); }
+  });
+  on('data-mplan', async (id) => {
+    const t = el.querySelector(`[data-mplantext="${id}"]`).value.trim();
+    await db(client.from('modules').update({ summary: t || null }).eq('id', id)); toast('Reja saqlandi', 'ok'); reload();
   });
   on('data-mpub', async (id) => { const m = mods.find((x) => x.id === id); await db(client.from('modules').update({ published: !m.published }).eq('id', id)); reload(); });
   on('data-marc', async (id) => {

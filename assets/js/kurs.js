@@ -77,7 +77,8 @@ function render() {
         <h2>Dars dasturi</h2>
         ${p.syllabus.length ? p.syllabus.map((m, i) => `
           <details class="syl-mod" ${i === 0 ? 'open' : ''}>
-            <summary><span>${esc(m.title)}</span><span class="muted small">${m.items.filter((x) => x.type === 'lesson').length} dars</span></summary>
+            <summary><span>${esc(m.title)}</span><span class="muted small">${m.items.length ? `${m.items.filter((x) => x.type === 'lesson').length} dars` : 'tayyorlanmoqda'}</span></summary>
+            ${!m.items.length && m.summary ? `<ul class="syl-plan">${lines(m.summary).map((t) => `<li><span class="ic">${LOCK}</span><span class="t">${esc(t)}</span></li>`).join('')}</ul>` : ''}
             <ul>${m.items.map((it) => `<li>
                 <span class="ic">${it.type === 'quiz' ? QUIZ : it.free ? PLAY : LOCK}</span>
                 <span class="t">${esc(it.title)}${it.type === 'quiz' ? ` <span class="muted small">· ${it.questions} savol${it.required ? '' : ' · mashq'}</span>` : ''}</span>
