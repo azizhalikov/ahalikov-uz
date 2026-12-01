@@ -206,7 +206,7 @@ async function tabStructure(el, c) {
     db(client.from('quizzes').select('*, questions(id, active)').eq('course_id', c.id)),
   ]);
   el.innerHTML = `
-    ${c.slug === 'opsionlar-asoslari' ? '<div class="notice info row-gap">Demo kurs videolari Storage\'ga yuklanmagan bo\'lsa: <button class="btn btn-ghost btn-sm" id="demoUp" type="button">Demo videolarni yuklash</button></div>' : ''}
+    ${c.is_demo ? '<div class="notice info row-gap">Demo kurs videolari Storage\'ga yuklanmagan bo\'lsa: <button class="btn btn-ghost btn-sm" id="demoUp" type="button">Demo videolarni yuklash</button></div>' : ''}
     <div class="toolbar"><button class="btn btn-gold btn-sm" id="addMod" type="button">+ Mavzu qo'shish</button>
       <span class="muted small">Qoralama elementlar o'quvchiga ko'rinmaydi. Tartibni ↑↓ bilan o'zgartiring — o'quvchilar natijasi o'z darsida qoladi.</span></div>
     ${mods.map((m, mi) => {

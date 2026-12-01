@@ -30,7 +30,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
 update public.profiles set role = 'admin' where email = 'aziz@test.uz';
 
 insert into public.courses (id, slug, title, price_minor, currency, access_days, sale_status, is_demo, content_complete, certificate_enabled)
-values ('c0000000-0000-0000-0000-000000000001', 'demo-kurs', 'Opsionlar asoslari', 49000000, 'UZS', 30, 'on_sale', true, true, true),
+values ('c0000000-0000-0000-0000-000000000001', 'demo-kurs', 'Optionlar asoslari', 49000000, 'UZS', 30, 'on_sale', true, true, true),
        ('c0000000-0000-0000-0000-000000000002', 'bepul-kurs', 'Bepul kirish kursi', 0, 'UZS', null, 'on_sale', false, true, true),
        ('c0000000-0000-0000-0000-000000000003', 'real-kurs', 'Real pullik kurs', 99000000, 'UZS', null, 'on_sale', false, false, true);
 insert into public.modules (id, course_id, title, position, published) values
@@ -39,7 +39,7 @@ insert into public.modules (id, course_id, title, position, published) values
  ('d0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000001', '3-mavzu: Qoralama', 3, false),
  ('d0000000-0000-0000-0000-000000000009', 'c0000000-0000-0000-0000-000000000002', 'Kirish', 1, true);
 insert into public.lessons (id, module_id, course_id, title, position, duration_sec, video_provider, video_ref, published) values
- ('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Opsion nima?', 1, 60, 'storage', 'lessons/e0000000-0000-0000-0000-000000000001/v.mp4', true),
+ ('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Option nima?', 1, 60, 'storage', 'lessons/e0000000-0000-0000-0000-000000000001/v.mp4', true),
  ('e0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Strike va muddat', 2, 60, 'storage', 'lessons/e0000000-0000-0000-0000-000000000002/v.mp4', true),
  ('e0000000-0000-0000-0000-000000000003', 'd0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001', 'Call qanday ishlaydi', 1, 60, 'storage', 'lessons/e0000000-0000-0000-0000-000000000003/v.mp4', true),
  ('e0000000-0000-0000-0000-000000000009', 'd0000000-0000-0000-0000-000000000009', 'c0000000-0000-0000-0000-000000000002', 'Salom', 1, 30, 'storage', 'lessons/e0000000-0000-0000-0000-000000000009/v.mp4', true);

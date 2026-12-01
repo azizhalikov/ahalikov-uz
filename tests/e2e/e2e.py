@@ -8,7 +8,7 @@ ADMIN = ('a0000000-0000-0000-0000-000000000001', 'aziz@test.uz', {'full_name': '
 CONFIG = "export const SUPABASE_URL='http://localhost:54321'; export const SUPABASE_ANON_KEY='anon-test'; export const isConfigured=()=>true;"
 L1, L2, L3, L4 = [f'0d000000-0000-4000-8000-00000000010{i}' for i in range(1, 5)]
 Q1, Q2 = '0d000000-0000-4000-8000-000000000201', '0d000000-0000-4000-8000-000000000202'
-SLUG = 'opsionlar-asoslari'
+SLUG = 'optionlar-asoslari'
 problems, passed = [], []
 
 def sql(q):
@@ -171,7 +171,7 @@ with sync_playwright() as p:
     pg.click('#qSubmit'); pg.wait_for_selector('.quiz-result')
     check('Kursni tugatdingiz' in pg.inner_text('.quiz-result'), '8. Oxirgi testdan keyin bitiruv')
     pg.click('.quiz-result .btn-gold'); pg.wait_for_url('**/sertifikat/**'); pg.wait_for_selector('.cert')
-    check('Ali Valiyev' in pg.inner_text('.cert') and 'Opsionlar asoslari' in pg.inner_text('.cert'), '8. Sertifikat: ism, kurs, sana, kod')
+    check('Ali Valiyev' in pg.inner_text('.cert') and 'Optionlar asoslari' in pg.inner_text('.cert'), '8. Sertifikat: ism, kurs, sana, kod')
     with pg.expect_download() as dl: pg.click('#dl')
     check(dl.value.suggested_filename.startswith('sertifikat-AH-'), '8. PDF sertifikat yuklab olinadi')
     pg.screenshot(path='/tmp/d_cert.png', full_page=True)
@@ -246,7 +246,7 @@ with sync_playwright() as p:
     print('ADMIN: kurs konstruktori, o\'quvchilar, sotuvlar, sozlamalar')
     c = ctx_for(b, ADMIN); pg = c.new_page(); watch(pg, 'A')
     pg.goto(f'{BASE}/admin/'); pg.wait_for_selector('table.tbl')
-    check('Opsionlar asoslari' in pg.inner_text('#pane'), 'Admin: kurslar ro\'yxati')
+    check('Optionlar asoslari' in pg.inner_text('#pane'), 'Admin: kurslar ro\'yxati')
     pg.click(f'a[href="#kurs/0d000000-0000-4000-8000-000000000001"]'); pg.wait_for_selector('.mod-card')
     check(pg.locator('.mod-card').count() == 2 and pg.locator('.item-list li').count() == 6, 'Admin: dastur (2 mavzu, 4 dars, 2 test)')
     pg.screenshot(path='/tmp/d_admin_course.png', full_page=True)

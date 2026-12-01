@@ -36,7 +36,7 @@ Aziz Halikovning o'zbek tilidagi ta'lim platformasi: kurs sahifasi → ro'yxatda
 ```
 supabase/migrations/0001_init.sql      — profillar, qayta ta'lim arizalari
 supabase/migrations/0002_platform.sql  — butun platforma (jadval, RLS, RPC, fon vazifalari)
-supabase/migrations/0003_seed.sql      — yo'nalishlar + DEMO kurs "Opsionlar asoslari"
+supabase/migrations/0003_seed.sql      — yo'nalishlar + DEMO kurs "Optionlar asoslari"
 supabase/tests/acceptance.sql          — 86 ta qabul sinovi (baza darajasida)
 supabase/functions/email-worker/       — email yuboruvchi Edge Function
 supabase/demo-media/                   — demo kurs uchun 30 soniyalik test videolari
@@ -48,7 +48,7 @@ assets/js/config.js                    — Supabase URL + publishable kalit (och
 
 ```bash
 python3 -m http.server 8080          # repo ildizida
-# brauzerda: http://localhost:8080/kurs/?c=opsionlar-asoslari
+# brauzerda: http://localhost:8080/kurs/?c=optionlar-asoslari
 ```
 `assets/js/config.js` dagi Supabase loyihasiga ulanadi. Lokal sinovlar: `supabase/tests/README.md`.
 
