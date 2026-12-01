@@ -439,3 +439,9 @@ h3.sec,h4.sec{margin:22px 0 12px;padding-top:16px;border-top:1px solid var(--lin
 .mod-plan{margin-top:10px}
 .mod-plan summary{cursor:pointer}
 .mod-plan textarea{margin-top:8px;width:100%}
+.aud-lead{color:var(--ink);font-size:1.05rem;line-height:1.55;margin:.2rem 0 1.1rem;max-width:760px}
+.aud-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.aud-card{display:flex;gap:.7rem;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(6,14,28,.35)}
+.aud-card svg{flex:none;color:var(--gold);margin-top:.2rem}
+.aud-card b{display:block;color:var(--ink);margin-bottom:.25rem}
+.aud-card p{color:var(--ink-2);font-size:.93rem;line-height:1.5;margin:0}

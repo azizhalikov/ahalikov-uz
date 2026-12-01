@@ -29,6 +29,22 @@ function ctaButton(extraClass = '') {
   return `<button class="btn btn-gold ${extraClass}" type="button" data-cta="${p.cta}" ${disabled ? 'disabled' : ''}>${esc(p.cta_label)}</button>`;
 }
 
+// "Kimlar uchun": "> ..." qatori — kirish matni; "Sarlavha — izoh" qatori — karta; boshqa qatorlar — oddiy band
+function audHTML() {
+  const raw = String(page.audience || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  if (!raw.length) return '';
+  const lead = raw.filter((x) => x.startsWith('>')).map((x) => x.replace(/^>\s*/, ''));
+  const items = raw.filter((x) => !x.startsWith('>')).map((x) => x.replace(/^[-•*]\s*/, ''));
+  return `<section class="panel aud-panel"><h2>Kimlar uchun?</h2>
+    ${lead.map((x) => `<p class="aud-lead">${esc(x)}</p>`).join('')}
+    <div class="aud-grid">${items.map((x) => {
+      const i = x.indexOf(' — ');
+      return i > 0
+        ? `<div class="aud-card">${ICON_CHECK}<div><b>${esc(x.slice(0, i))}</b><p>${esc(x.slice(i + 3))}</p></div></div>`
+        : `<div class="aud-card">${ICON_CHECK}<div><p>${esc(x)}</p></div></div>`;
+    }).join('')}</div></section>`;
+}
+
 function render() {
   const p = page;
   const accessText = p.access_days ? `${p.access_days} kun` : 'Doimiy';
@@ -74,8 +90,8 @@ function render() {
 
     <div class="course-body">
       ${p.description ? `<section class="panel"><h2>Kurs haqida</h2><div class="lesson-body">${textToHTML(p.description)}</div></section>` : ''}
+      ${audHTML()}
       ${out.length ? `<section class="panel"><h2>Kurs oxirida siz</h2><ul class="ticks">${out.map((x) => `<li>${ICON_CHECK}<span>${esc(x)}</span></li>`).join('')}</ul></section>` : ''}
-      ${aud.length ? `<section class="panel"><h2>Kimlar uchun</h2><ul class="ticks">${aud.map((x) => `<li>${ICON_CHECK}<span>${esc(x)}</span></li>`).join('')}</ul></section>` : ''}
       <section class="panel">
         <h2>Dars dasturi</h2>
         ${p.syllabus.length ? p.syllabus.map((m, i) => `
