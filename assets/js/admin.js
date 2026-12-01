@@ -880,6 +880,9 @@ async function tgSettings(el) {
     ${t.last_error ? `<p class="small bad">Xato: ${esc(t.last_error)}</p>` : ''}
     ${t.chats.length ? `<details class="mail"><summary class="small">Bot admin bo'lgan chatlar (${t.chats.length})</summary><ul class="small">${t.chats.map((c) => `<li>${c.type === 'channel' ? '📢' : c.is_forum ? '🗂' : '💬'} ${esc(c.title)} <span class="muted">${c.chat_id}${c.can_invite ? '' : ' · taklif huquqi yo\'q'}</span></li>`).join('')}</ul></details>` : ''}
     ${t.log.length ? `<details class="mail"><summary class="small">Oxirgi xatolar (${t.log.length})</summary><ul class="small">${t.log.map((l) => `<li><span class="muted">${fmtDate(l.at, true)} · ${esc(l.method)}</span> ${esc(l.detail)}</li>`).join('')}</ul></details>` : ''}
+    ${t.token ? `<div class="field" style="margin-top:8px"><label>Chatni ID bo'yicha qo'shish <span class="muted">(bot admin bo'lsa-yu, ro'yxatda ko'rinmasa)</span></label>
+      <div class="row-gap"><input class="input" id="tgAddId" placeholder="-100…" style="max-width:220px"><button class="btn btn-ghost btn-sm" id="tgAdd" type="button">Qo'shish</button></div>
+      <span class="hint">ID'ni bilish uchun chatga <code>/id</code> deb yozing — bot javob beradi.</span></div>` : ''}
     <div class="row-gap" style="margin-top:10px"><button class="btn btn-ghost btn-sm" id="tgReload" type="button">Yangilash</button>
       ${t.token ? '<button class="btn btn-ghost btn-sm" id="tgReset" type="button">Botni qayta tanish (token almashtirilganda)</button>' : ''}</div>`;
   q('#tgAdmin', el).onchange = async (e) => {
@@ -887,6 +890,16 @@ async function tgSettings(el) {
     catch (err) { toast(serverMsg(err), 'err'); }
   };
   q('#tgReload', el).onclick = () => tgSettings(el);
+  const add = q('#tgAdd', el);
+  if (add) add.onclick = async () => {
+    const id = q('#tgAddId', el).value.trim();
+    if (!/^-?\d{5,20}$/.test(id)) return toast('Chat ID noto\'g\'ri', 'err');
+    try {
+      const r = await rpc(client, 'admin_tg_add_chat', { p_chat: id });
+      if (!r.ok) return toast('Telegram: ' + r.error, 'err');
+      toast(`${r.title} qo'shildi (${r.bot_status})`, 'ok'); tgSettings(el);
+    } catch (err) { toast(serverMsg(err), 'err'); }
+  };
   const rs = q('#tgReset', el);
   if (rs) rs.onclick = async () => { try { await rpc(client, 'admin_tg_reset'); toast('Bot 10 soniyada qayta tanib olinadi', 'ok'); setTimeout(() => tgSettings(el), 8000); } catch (err) { toast(serverMsg(err), 'err'); } };
 }
