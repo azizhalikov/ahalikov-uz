@@ -33,7 +33,7 @@ function render() {
   const p = page;
   const accessText = p.access_days ? `${p.access_days} kun` : 'Doimiy';
   const startText = p.start_mode === 'date'
-    ? `${p.start_text} (${p.timezone === 'Asia/Tashkent' ? 'Toshkent vaqti' : esc(p.timezone)})` : 'To\'lovdan keyin darhol';
+    ? `${p.start_text} (${p.timezone === 'Asia/Tashkent' ? 'Toshkent vaqti' : esc(p.timezone)})` : (p.price_minor > 0 ? 'To\'lovdan keyin darhol' : 'Ro\'yxatdan o\'tgach darhol');
   const aud = lines(p.audience), out = lines(p.outcomes);
   const firstFree = p.syllabus.flatMap((m) => m.items).find((i) => i.type === 'lesson' && i.free);
 
