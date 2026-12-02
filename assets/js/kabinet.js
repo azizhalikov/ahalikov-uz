@@ -69,7 +69,9 @@ function tgHTML() {
       <h2>Telegram ulangan${tg.username ? ` <span class="muted small">@${esc(tg.username)}</span>` : ''}</h2>
       ${chats.length ? `<ul class="tg-chats">${chats.map((c) => `<li>
           <span>${c.kind === 'channel' ? '📢' : '💬'} <b>${esc(c.title || c.course)}</b> <span class="muted small">${c.kind === 'channel' ? 'kanal' : 'guruh'} · ${esc(c.course)}</span></span>
-          ${c.joined ? '<span class="badge">a\'zosiz</span>' : `<a class="btn btn-ghost btn-sm" href="${esc(c.link)}" target="_blank" rel="noopener">Qo'shilish</a>`}
+          ${c.joined
+            ? `<span class="row-gap"><span class="badge">a'zosiz</span>${c.link ? `<a class="btn btn-ghost btn-sm" href="${esc(c.link)}" target="_blank" rel="noopener">Ochish</a>` : ''}</span>`
+            : `<a class="btn btn-ghost btn-sm" href="${esc(c.link)}" target="_blank" rel="noopener">Qo'shilish</a>`}
         </li>`).join('')}</ul>
         <p class="sub">"Qo'shilish" bosilgach Telegram'da so'rov yuboring — bot uni darhol tasdiqlaydi.</p>`
       : '<p class="sub">Kurs kanali va guruhi ochilganda havolalar shu yerda va botda paydo bo\'ladi.</p>'}
