@@ -26,7 +26,8 @@ def check(cond, name):
     print(('  OK   ' if cond else '  FAIL ') + name, flush=True)
 
 def ctx_for(b, user=None, mobile=False):
-    c = b.new_context(viewport={'width': 390, 'height': 844} if mobile else {'width': 1360, 'height': 900},
+    c = b.new_context(bypass_csp=True,  # sinovda API localhost:54321 da — saytdagi CSP uni bloklamasin
+                     viewport={'width': 390, 'height': 844} if mobile else {'width': 1360, 'height': 900},
                       is_mobile=mobile, has_touch=mobile, accept_downloads=True)
     c.route('**/assets/js/config.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=CONFIG))
     c.route(re.compile(r'https://fonts\.(googleapis|gstatic)\.com/.*'), lambda r: r.fulfill(status=200, body=''))
@@ -207,13 +208,13 @@ with sync_playwright() as p:
     check(sql("select count(*) from entitlements where user_id='b0000000-0000-0000-0000-000000000003'") == '0', '4. Muvaffaqiyatsiz to\'lov kursni ochmadi')
     pg.click('#retry'); pg.wait_for_url('**/tolov/test/**')
     check(True, '4. "Qayta urinish" yangi checkout ochdi')
-    sql("""insert into courses (id, slug, title, price_minor, sale_status, content_complete) values ('0f000000-0000-4000-8000-000000000001','bepul-kirish','Bepul kirish darsi',0,'on_sale',true);
-           insert into modules (id, course_id, title, position, published) values ('0f000000-0000-4000-8000-000000000011','0f000000-0000-4000-8000-000000000001','Kirish',1,true);
-           insert into lessons (module_id, course_id, title, position, duration_sec, video_provider, video_ref, published) values ('0f000000-0000-4000-8000-000000000011','0f000000-0000-4000-8000-000000000001','Salom',1,30,'storage','lessons/x/demo.mp4',true);""")
+    sql("""insert into courses (id, slug, title, price_minor, sale_status, content_complete) values ('0f000000-0000-4000-8000-0000000000f1','bepul-kirish','Bepul kirish darsi',0,'on_sale',true);
+           insert into modules (id, course_id, title, position, published) values ('0f000000-0000-4000-8000-0000000000f2','0f000000-0000-4000-8000-0000000000f1','Kirish',1,true);
+           insert into lessons (module_id, course_id, title, position, duration_sec, video_provider, video_ref, published) values ('0f000000-0000-4000-8000-0000000000f2','0f000000-0000-4000-8000-0000000000f1','Salom',1,30,'storage','lessons/x/demo.mp4',true);""")
     pg.goto(f'{BASE}/kurs/?c=bepul-kirish'); pg.wait_for_selector('[data-cta="free"]')
     check('Bepul' in pg.inner_text('.buy-card'), '4. Bepul kurs: narx "Bepul"')
     pg.click('.buy-card [data-cta="free"]'); pg.wait_for_url('**/oqish/**')
-    check(sql("select count(*) from orders where course_id='0f000000-0000-4000-8000-000000000001'") == '0', '4. Bepul kurs checkout\'siz ochildi')
+    check(sql("select count(*) from orders where course_id='0f000000-0000-4000-8000-0000000000f1'") == '0', '4. Bepul kurs checkout\'siz ochildi')
     c.close()
 
     # ================================================================ 9. Muddat, uzaytirish, refund

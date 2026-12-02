@@ -21,6 +21,9 @@ exception when others then return sqlerrm ilike '%' || p_like || '%'; end $$;
 create or replace function pg_temp.age_heartbeat(u uuid, l uuid, secs int) returns void language sql as $$
   update public.lesson_progress set last_heartbeat_at = last_heartbeat_at - make_interval(secs => secs) where user_id = u and lesson_id = l;
 $$;
+-- 0022: funksiyalar endi avtomatik PUBLIC'ga ochilmaydi — sinov yordamchilariga aniq ruxsat
+do $$ declare f text; begin for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = pg_my_temp_schema() loop execute 'grant execute on function '||f||' to public'; end loop; end $$;
+
 
 -- --------------------------------------------------------------- SETUP
 insert into auth.users (id, email, raw_user_meta_data) values
