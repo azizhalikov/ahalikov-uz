@@ -17,7 +17,7 @@ insert into public.courses (slug, title, subtitle, level, sale_status, sort, con
   ('kripto-spot', 'Kripto: spot va xavfsizlik',
    'Leveragesiz, spot yondashuv. Hamyonlar, birjalar va kripto portfelda risk nazorati.', 'O''rta daraja', 'closed', 40, false),
   ('tizim-va-backtest', 'Tizim qurish va backtest',
-   'G''oyadan tekshirilgan tizimgacha: qoidalarni yozish, tarixiy sinov va natijani halol baholash.', 'Tizimli daraja', 'closed', 50, false)
+   'G''oyadan tekshirilgan tizimgacha: qoidalarni yozish, tarixiy sinov va natijani xolis baholash.', 'Tizimli daraja', 'closed', 50, false)
 on conflict (slug) do nothing;
 
 -- ---------------------------------------------------------------- DEMO

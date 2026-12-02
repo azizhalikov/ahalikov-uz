@@ -367,7 +367,7 @@ insert into public.courses (slug, title, description, level, status, sort) value
   ('kripto-spot', 'Kripto: spot va xavfsizlik',
    'Leveragesiz, spot yondashuv. Hamyonlar, birjalar va kripto portfelda risk nazorati.', 'O''rta daraja', 'soon', 40),
   ('tizim-va-backtest', 'Tizim qurish va backtest',
-   'G''oyadan tekshirilgan tizimgacha: qoidalarni yozish, tarixiy sinov va natijani halol baholash.', 'Tizimli daraja', 'soon', 50)
+   'G''oyadan tekshirilgan tizimgacha: qoidalarni yozish, tarixiy sinov va natijani xolis baholash.', 'Tizimli daraja', 'soon', 50)
 on conflict (slug) do nothing;
 
 -- =====================================================================
