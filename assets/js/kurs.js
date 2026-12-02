@@ -17,8 +17,21 @@ function notFound(msg = 'Kurs topilmadi') {
   root.innerHTML = `<div class="empty"><b>${esc(msg)}</b>Havola eskirgan bo'lishi mumkin.<br><br><a class="btn btn-ghost btn-sm" href="/#kurslar">← Barcha kurslar</a></div>`;
 }
 
+// Kursga yozilgan o'quvchi uchun: davom ettirish yoki birinchi kirish (my_course — server holati)
+let progress = null;
 function ctaButton(extraClass = '') {
   const p = page;
+  if (p.cta === 'enter' && progress) {
+    const n = progress.next;
+    const started = progress.done > 0 || progress.items.some((i) => i.status === 'in_progress');
+    const href = n ? `/oqish/?c=${encodeURIComponent(p.slug)}&${n.item_type === 'quiz' ? 'test' : 'dars'}=${n.item_id}` : `/kabinet/?kurs=${encodeURIComponent(p.slug)}`;
+    return `<a class="btn btn-gold ${extraClass}" href="${href}">${started ? 'Darsni davom ettirish' : 'Kursga kirish'}</a>`;
+  }
+  if ((p.cta === 'free' || p.cta === 'login') && p.price_minor === 0 && p.sale_status === 'on_sale') {
+    return p.cta === 'login'
+      ? `<a class="btn btn-gold ${extraClass}" href="${loginUrl()}">Bepul boshlash</a>`
+      : `<button class="btn btn-gold ${extraClass}" type="button" data-cta="free">Bepul boshlash</button>`;
+  }
   if (p.cta === 'closed' && p.lessons === 0) {
     return ctx.user
       ? `<button class="btn btn-gold ${extraClass}" type="button" data-cta="waitlist">🔔 Ochilganda xabar berish</button>`
@@ -55,6 +68,8 @@ function render() {
   const unpriced = p.price_minor === 0 && p.sale_status !== 'on_sale';
   const priceText = unpriced ? 'Narxi tez orada' : p.price_text;
   const firstFree = p.syllabus.flatMap((m) => m.items).find((i) => i.type === 'lesson' && i.free);
+  const quizzes = p.syllabus.flatMap((m) => m.items).filter((i) => i.type === 'quiz').length;
+  const forWhom = String(p.audience || '').split('\n').map((x) => x.trim()).find((x) => x.startsWith('>'))?.replace(/^>\s*/, '') || '';
 
   root.innerHTML = `
     <div class="course-hero">
@@ -67,21 +82,25 @@ function render() {
         </div>
         <h1 class="course-title">${esc(p.title)}</h1>
         ${p.subtitle ? `<p class="lead-text">${esc(p.subtitle)}</p>` : ''}
-        <div class="row-gap muted small" style="margin-top:1rem">
-          ${p.lessons ? `<span>${p.lessons} ta video dars</span>` : '<span>Darslar tayyorlanmoqda</span>'}
-          ${p.duration_sec ? `<span>· ${fmtDuration(p.duration_sec)}</span>` : ''}
-          ${p.certificate_enabled ? '<span>· Sertifikat</span>' : ''}
+        ${forWhom ? `<p class="for-whom"><b>Kimga mos:</b> ${esc(forWhom)}</p>` : ''}
+        ${out[0] ? `<p class="for-whom"><b>Natija:</b> ${esc(out[0])}</p>` : ''}
+        <div class="course-meta">
+          ${p.lessons ? `<span>${p.lessons} ta video</span>` : `<span>${p.syllabus.length} ta mavzu · darslar tayyorlanmoqda</span>`}
+          ${quizzes ? `<span>${quizzes} ta test</span>` : ''}
+          ${p.duration_sec ? `<span>${fmtDuration(p.duration_sec)}</span>` : ''}
         </div>
+        <div class="hero-cta-m">${ctaButton('btn-block btn-lg')}</div>
       </div>
       <aside class="buy-card" aria-label="Xarid">
         ${p.cover_url ? `<img class="cover" src="${esc(p.cover_url)}" alt="">` : ''}
         <div class="price">${esc(priceText)}</div>
         <dl class="facts">
-          <dt>Kirish muddati</dt><dd>${accessText}</dd>
-          <dt>Boshlanishi</dt><dd>${unpriced ? 'Tez orada e\'lon qilinadi' : startText}</dd>
-          ${p.access ? `<dt>Sizda ochiq</dt><dd>${p.access.expires_at ? esc(p.access.expires_text) + ' gacha' : 'Doimiy'}</dd>` : ''}
+          ${p.access
+            ? `<dt>Sizda ochiq</dt><dd>${p.access.expires_at ? esc(p.access.expires_text) + ' gacha' : 'Doimiy'}</dd>`
+            : `<dt>Kirish muddati</dt><dd>${accessText}</dd>
+               <dt>Boshlanishi</dt><dd>${unpriced ? 'Tez orada e\'lon qilinadi' : startText}</dd>`}
         </dl>
-        ${ctaButton('btn-block')}
+        <div class="buy-cta">${ctaButton('btn-block')}</div>
         ${p.cta === 'pending' ? '<p class="muted small" style="margin-top:.6rem">To\'lovingiz tekshirilmoqda. Qayta to\'lash shart emas.</p>' : ''}
         ${p.cta === 'unavailable' ? `<p class="muted small" style="margin-top:.6rem">Onlayn to'lov tez orada yoqiladi. Savollar: <a href="${esc(p.support_url)}" target="_blank" rel="noopener" class="link">Telegram</a></p>` : ''}
         ${firstFree && !p.access ? `<a class="btn btn-ghost btn-block" style="margin-top:10px" href="${ctx.user ? `/oqish/?c=${encodeURIComponent(p.slug)}&dars=${firstFree.id}` : loginUrl()}">${PLAY} Bepul darsni ko'rish</a>` : ''}
@@ -92,6 +111,10 @@ function render() {
       ${p.description ? `<section class="panel"><h2>Kurs haqida</h2><div class="lesson-body">${textToHTML(p.description)}</div></section>` : ''}
       ${audHTML()}
       ${out.length ? `<section class="panel"><h2>Kurs oxirida siz</h2><ul class="ticks">${out.map((x) => `<li>${ICON_CHECK}<span>${esc(x)}</span></li>`).join('')}</ul></section>` : ''}
+      ${/option/i.test(p.slug + ' ' + p.title) ? `<section class="panel risk-note">
+        <h2>Risk haqida</h2>
+        <p>Kursda faqat <b>maksimal zarari savdoga kirishdan oldin aniq hisoblanadigan</b> strategiyalar o'rgatiladi: Call va Put sotib olish, vertikal spredlar, iron condor va butterfly, aksiya bilan himoyalangan pozitsiyalar (covered call, cash-secured put, protective put). Himoyasiz (naked) option sotish kabi zarari cheklanmagan strategiyalar dasturga kirmaydi.</p>
+      </section>` : ''}
       <section class="panel">
         <h2>Dars dasturi</h2>
         ${p.syllabus.length ? p.syllabus.map((m, i) => `
@@ -108,11 +131,16 @@ function render() {
       </section>
     </div>
     <div class="sticky-cta">
-      <div><b>${esc(priceText)}</b><span class="muted small">${accessText}</span></div>
+      <div><b>${esc(p.access ? p.title : priceText)}</b></div>
       ${ctaButton()}
     </div>`;
 
   root.querySelectorAll('[data-cta]').forEach((b) => (b.onclick = () => act(b.dataset.cta, b)));
+  // Pastki tugma faqat yuqoridagi asosiy tugma ko'rinmay qolganda chiqadi (ikki tugma bir vaqtda ko'rinmasin)
+  const top = root.querySelector('.hero-cta-m'), sticky = root.querySelector('.sticky-cta');
+  if (top && sticky && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => sticky.classList.toggle('off', e.isIntersecting)).observe(top);
+  }
 }
 
 async function act(cta, btn) {
@@ -151,6 +179,7 @@ async function act(cta, btn) {
     if (!/^[a-z0-9-]+$/.test(slug)) return notFound();
     page = await rpc(ctx.client, 'course_page', { p_slug: slug });
     if (!page) return notFound();
+    if (page.cta === 'enter') progress = await rpc(ctx.client, 'my_course', { p_slug: slug }).catch(() => null);
     document.title = `${page.title} — Aziz Halikov`;
     document.querySelector('meta[name=description]')?.setAttribute('content', (page.subtitle || page.title).slice(0, 160));
     render();

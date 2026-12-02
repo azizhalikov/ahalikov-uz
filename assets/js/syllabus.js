@@ -12,15 +12,17 @@ export function itemHref(slug, it) {
 }
 
 export function statusIcon(it) {
-  if (it.status === 'completed' || it.status === 'passed') return `<span class="st done" aria-label="Bajarilgan">${ICON_CHECK.replace(/16/g, '12')}</span>`;
-  if (it.status === 'locked') return `<span class="st locked" aria-label="Yopiq">${ICONS.lock}</span>`;
-  if (it.status === 'failed') return '<span class="st fail" aria-label="Qayta topshirish kerak">!</span>';
-  return `<span class="st open" aria-label="Ochiq">${it.item_type === 'quiz' ? ICONS.quiz : ICONS.play}</span>`;
+  if (it.status === 'completed' || it.status === 'passed') return `<span class="st done" aria-hidden="true">${ICON_CHECK.replace(/16/g, '12')}</span>`;
+  if (it.status === 'locked') return `<span class="st locked" aria-hidden="true">${ICONS.lock}</span>`;
+  if (it.status === 'failed') return '<span class="st fail" aria-hidden="true">!</span>';
+  if (it.status === 'in_progress') return `<span class="st prog" aria-hidden="true">${ICONS.play}</span>`;
+  return `<span class="st open" aria-hidden="true">${it.item_type === 'quiz' ? ICONS.quiz : ICONS.play}</span>`;
 }
 
 export function statusText(it) {
-  return ({ completed: 'Tugatilgan', passed: 'O\'tilgan', in_progress: 'Davom etmoqda', available: 'Ochiq', failed: 'Qayta topshiring', preview: 'Bepul' })[it.status] || '';
+  return ({ completed: 'Tugallangan', passed: 'Tugallangan', in_progress: 'Davom etmoqda', available: 'Ochiq', failed: 'Qayta topshiring', preview: 'Bepul', locked: 'Yopiq' })[it.status] || '';
 }
+const STATUS_CLS = { completed: 'done', passed: 'done', in_progress: 'prog', available: 'open', preview: 'open', failed: 'fail', locked: 'locked' };
 
 /** Mavzular bo'yicha yig'iladigan dastur. currentId — joriy element. */
 export function syllabusHTML(course, items, currentId) {
@@ -30,6 +32,8 @@ export function syllabusHTML(course, items, currentId) {
     if (!m) { m = { id: it.module_id, title: it.module_title, no: it.module_no, items: [] }; mods.push(m); }
     m.items.push(it);
   }
+  // Ochilish sharti faqat navbatdagi yopiq element yonida — har qatorda takrorlanmaydi
+  const firstLocked = items.find((i) => i.status === 'locked')?.item_id;
   return mods.map((m) => {
     const done = m.items.filter((i) => ['completed', 'passed'].includes(i.status)).length;
     const hasCurrent = m.items.some((i) => i.item_id === currentId);
@@ -40,8 +44,7 @@ export function syllabusHTML(course, items, currentId) {
         const can = it.status !== 'locked';
         const inner = `${statusIcon(it)}
           <span class="t">${it.item_type === 'lesson' ? `<span class="muted small">${it.item_no}.</span> ` : ''}${esc(it.title)}
-            ${it.status === 'locked' && it.lock_reason ? `<span class="why">${esc(it.lock_reason)}</span>` : ''}
-            ${can && it.status !== 'locked' ? `<span class="why ok">${statusText(it)}</span>` : ''}</span>
+            <span class="why st-${STATUS_CLS[it.status] || 'open'}">${statusText(it)}${it.item_id === firstLocked && it.lock_reason ? ` · ${esc(it.lock_reason)}` : ''}</span></span>
           ${it.duration_sec ? `<span class="muted small nowrap">${fmtDuration(it.duration_sec)}</span>` : it.item_type === 'quiz' ? '<span class="muted small">test</span>' : ''}`;
         return `<li class="${it.item_id === currentId ? 'cur' : ''}">${can
           ? `<a href="${itemHref(course.slug, it)}" ${it.item_id === currentId ? 'aria-current="true"' : ''}>${inner}</a>`

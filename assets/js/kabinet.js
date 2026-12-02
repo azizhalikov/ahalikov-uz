@@ -49,47 +49,29 @@ function heroHTML(cp) {
     </section>`;
 }
 
-// ---------- Telegram: kanal, guruh va yordam
+// ---------- Telegram: bitta ixcham qator (dasturdan keyin)
 function tgHTML() {
   if (!tg) return '';
+  const ic = `<span class="tg-ic sm" aria-hidden="true">${TG_ICON}</span>`;
   if (!tg.eligible || !tg.bot) {
     const c = tg.contact_url || 'https://t.me/azcapital_info';
-    return `<section class="panel tg-panel">
-      <div class="tg-ic" aria-hidden="true">${TG_ICON}</div>
-      <div class="tg-body">
-        <h2>Savollaringiz bormi?</h2>
-        <p class="sub">Kurslar, to'lov yoki o'qish bo'yicha menejerimiz Telegram'da javob beradi. Kurs kanali, o'quvchilar guruhi va mentor bilan aloqa kursni sotib olgandan keyin shu yerda ochiladi.</p>
-        <a class="btn btn-ghost" href="${esc(c)}" target="_blank" rel="noopener">💬 @${esc(c.replace(/^.*t\.me\//, ''))} ga yozish</a>
-      </div></section>`;
+    return `<section class="tg-row" aria-label="Yordam">${ic}
+      <span class="tg-txt">Savollar bo'yicha menejerimiz Telegram'da javob beradi.</span>
+      <a class="btn btn-ghost btn-sm" href="${esc(c)}" target="_blank" rel="noopener">@${esc(c.replace(/^.*t\.me\//, ''))}</a></section>`;
   }
   const bot = `https://t.me/${encodeURIComponent(tg.bot)}`;
   if (!tg.linked) {
-    return `<section class="panel tg-panel">
-      <div class="tg-ic" aria-hidden="true">${TG_ICON}</div>
-      <div class="tg-body">
-        <h2>Telegramni ulang</h2>
-        <p class="sub">Kurs kanali, o'quvchilar guruhi va mentor bilan aloqa Telegram orqali. Bir marta ulang — havolalar va yangiliklar o'zi keladi.</p>
-        <button class="btn btn-gold" type="button" data-tg="link">📲 Telegramni ulash</button>
-      </div></section>`;
+    return `<section class="tg-row" aria-label="Telegram">${ic}
+      <span class="tg-txt">Kurs kanali, o'quvchilar guruhi va mentor bilan aloqa — Telegram'da.</span>
+      <button class="btn btn-ghost btn-sm" type="button" data-tg="link">Telegramni ulash</button></section>`;
   }
-  const chats = tg.chats.filter((c) => c.link || c.joined);
-  return `<section class="panel tg-panel">
-    <div class="tg-ic" aria-hidden="true">${TG_ICON}</div>
-    <div class="tg-body">
-      <h2>Telegram ulangan${tg.username ? ` <span class="muted small">@${esc(tg.username)}</span>` : ''}</h2>
-      ${chats.length ? `<ul class="tg-chats">${chats.map((c) => `<li>
-          <span>${c.kind === 'channel' ? '📢' : '💬'} <b>${esc(c.title || c.course)}</b> <span class="muted small">${c.kind === 'channel' ? 'kanal' : 'guruh'} · ${esc(c.course)}</span></span>
-          ${c.joined
-            ? `<span class="row-gap"><span class="badge">a'zosiz</span>${c.link ? `<a class="btn btn-ghost btn-sm" href="${esc(c.link)}" target="_blank" rel="noopener">Ochish</a>` : ''}</span>`
-            : `<a class="btn btn-ghost btn-sm" href="${esc(c.link)}" target="_blank" rel="noopener">Qo'shilish</a>`}
-        </li>`).join('')}</ul>
-        <p class="sub">"Qo'shilish" bosilgach Telegram'da so'rov yuboring — bot uni darhol tasdiqlaydi.</p>`
-      : '<p class="sub">Kurs kanali va guruhi ochilganda havolalar shu yerda va botda paydo bo\'ladi.</p>'}
-      <div class="row-gap">
-        <a class="btn btn-ghost btn-sm" href="${bot}?start=yordam" target="_blank" rel="noopener">💬 Mentorga yozish</a>
-        <button class="link small" type="button" data-tg="link">Boshqa akkauntni ulash</button>
-      </div>
-    </div></section>`;
+  const chats = tg.chats.filter((c) => c.link);
+  return `<section class="tg-row" aria-label="Telegram">${ic}
+    <span class="tg-txt">Telegram ulangan${tg.username ? ` · @${esc(tg.username)}` : ''}</span>
+    <span class="tg-links">
+      ${chats.map((c) => `<a class="btn btn-ghost btn-sm" href="${esc(c.link)}" target="_blank" rel="noopener">${c.kind === 'channel' ? 'Kanal' : 'Guruh'}${c.joined ? '' : ' · qo\'shilish'}</a>`).join('')}
+      <a class="btn btn-ghost btn-sm" href="${bot}?start=yordam" target="_blank" rel="noopener">Mentorga yozish</a>
+    </span></section>`;
 }
 
 const TG_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.1l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 2.8c.9-.3 1.7.2 1.4 1.5z"/></svg>';
@@ -126,16 +108,15 @@ function render() {
   current = dash.courses.find((c) => c.course.slug === want) || dash.courses[0];
 
   root.innerHTML = `
-    ${dash.courses.length > 1 ? `<nav class="course-switch" aria-label="Kurslarim"><span class="muted small">Kurslarim:</span>
+    ${dash.courses.length > 1 ? `<nav class="course-switch" aria-label="Kurslarim">
       ${dash.courses.map((c) => `<a href="?kurs=${encodeURIComponent(c.course.slug)}" class="pill ${c === current ? 'on' : ''}" ${c === current ? 'aria-current="page"' : ''}>${esc(c.course.title)} <span class="muted">${c.percent}%</span></a>`).join('')}
     </nav>` : ''}
     ${heroHTML(current)}
-    <div id="tgBox">${tgHTML()}</div>
-    <section class="panel">
-      <div class="panel-head"><div><h2>Kurs dasturi</h2><p class="sub">Har bir dars oldingisini tugatgach ochiladi.</p></div></div>
+    <section class="panel" id="dastur" aria-labelledby="dasturTitle">
+      <div class="panel-head"><div><h2 id="dasturTitle">Kurs dasturi</h2><p class="sub">Darslar ketma-ket ochiladi.</p></div></div>
       ${current.items.length ? syllabusHTML(current.course, current.items, current.next?.item_id) : '<div class="empty">Darslar tez orada qo\'shiladi.</div>'}
     </section>
-    <p class="small muted center">Savol yoki muammo bormi? <a class="link" href="${SUPPORT_URL}" target="_blank" rel="noopener">Yordam</a></p>`;
+    <div id="tgBox">${tgHTML()}</div>`;
 
   document.getElementById('renewBtn')?.addEventListener('click', async (e) => {
     e.target.disabled = true;

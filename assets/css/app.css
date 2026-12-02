@@ -2,7 +2,7 @@
 :root{
   --navy-950:#060e1c; --navy-900:#0a1628; --navy-800:#10213b; --navy-700:#18304f; --navy-600:#244266;
   --gold:#d4a843; --gold-soft:#e8c977; --gold-dim:rgba(212,168,67,.14);
-  --ink:#eef2f8; --ink-2:#b4c0d3; --ink-3:#7d8ca5;
+  --ink:#eef2f8; --ink-2:#c3cddc; --ink-3:#9aa8be;
   --line:rgba(180,192,211,.12);
   --green:#3ecf8e; --red:#ef5b5b; --blue:#5aa9ff;
   --radius:18px;
@@ -460,3 +460,45 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--ink-2)
 .tg-steps code{background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px}
 #tgBox .tg-panel{margin-bottom:20px}
 @media (max-width:600px){.tg-ic{display:none}.tg-chats li{flex-direction:column;align-items:flex-start}}
+
+/* ===================== v3: dizayn yangilanishi ===================== */
+.btn{min-height:44px}
+.btn-sm{min-height:40px}
+.for-whom{color:var(--ink-2);font-size:.98rem;max-width:720px;margin-top:.6rem}
+.for-whom b{color:var(--ink)}
+.course-meta{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem}
+.course-meta span{font-size:.85rem;padding:.3rem .75rem;border-radius:999px;background:rgba(180,192,211,.08);border:1px solid var(--line);color:var(--ink-2)}
+.hero-cta-m{display:none;margin-top:1.2rem}
+.risk-note p{color:var(--ink-2)}
+.risk-note b{color:var(--ink)}
+@media (max-width:980px){.hero-cta-m{display:block}}
+@media (max-width:640px){.btn-sm{min-height:44px}}
+.sticky-cta.off{display:none!important}
+@media (max-width:980px){.buy-cta{display:none}}
+
+/* kabinet: telegram qatori, status matnlari */
+.tg-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:rgba(6,14,28,.45)}
+.tg-ic.sm{width:34px;height:34px;border-radius:10px}
+.tg-ic.sm svg{width:18px;height:18px}
+.tg-txt{flex:1 1 220px;color:var(--ink-2);font-size:.92rem}
+.tg-links{display:flex;gap:8px;flex-wrap:wrap}
+.syl-mod .why.st-done{color:var(--green)}
+.syl-mod .why.st-prog{color:var(--gold)}
+.syl-mod .why.st-fail{color:var(--red)}
+.syl-mod .why.st-locked{color:var(--ink-3)}
+.syl-mod .why.st-open{color:var(--ink-2)}
+.st.prog{border-color:var(--gold);color:var(--gold);background:var(--gold-dim)}
+.course-switch{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.course-switch::-webkit-scrollbar{display:none}
+.pill{white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;gap:.4rem}
+@media (max-width:600px){.tg-ic.sm{display:grid}.tg-row{align-items:flex-start}.tg-links{width:100%}}
+
+/* dars sahifasi: video ostidagi ixcham sarlavha */
+.lesson-head{padding:16px 4px 18px}
+.lh-top{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.lh-back{display:none;min-height:44px;align-items:center;color:var(--gold);font-weight:600;font-size:.9rem;white-space:nowrap}
+.lesson-head .lesson-title{margin:.3rem 0 .5rem}
+.lh-meta{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center;font-size:.88rem;color:var(--ink-2)}
+.lh-cond{margin-top:.7rem;padding:10px 14px;border-radius:12px;background:var(--gold-dim);border:1px solid rgba(212,168,67,.3);color:var(--ink);font-size:.9rem}
+.lh-cond b{color:var(--gold-soft)}
+@media (max-width:980px){.lh-back{display:inline-flex}}

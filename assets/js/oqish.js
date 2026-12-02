@@ -22,7 +22,7 @@ function shell(mainHTML, currentId) {
   root.innerHTML = `
     <div class="learn">
       <div class="learn-main">${mainHTML}</div>
-      <aside class="learn-side panel" aria-label="Kurs dasturi">
+      <aside class="learn-side panel" id="dastur" aria-label="Kurs dasturi">
         <div class="side-head">
           <a href="/kabinet/?kurs=${encodeURIComponent(cp.course.slug)}" class="muted small">← Mening kursim</a>
           <b>${esc(cp.course.title)}</b>
@@ -147,15 +147,21 @@ async function showLesson(id) {
     ${!L.tracking && !L.preview ? `<div class="notice info">Bu bepul tanishuv darsi. Progressni saqlash va keyingi darslar uchun <a class="link" href="/kurs/?c=${encodeURIComponent(slug)}">kursga yoziling</a>.</div>` : ''}
     <div class="player" id="player">${['storage', 'bunny'].includes(L.video_provider) && L.video_ref ? '<div class="loader"><div class="spin"></div></div>'
       : '<div class="player-empty">Video tez orada joylanadi</div>'}</div>
-    <div class="lesson-bar">
-      <span id="saveState" class="save-state" aria-live="polite">${L.completed ? `${ICON_CHECK} Dars tugatilgan` : L.tracking ? 'Progress avtomatik saqlanadi' : ''}</span>
-      <span class="muted small" id="watchPct">${L.tracking && !L.completed ? `Ko'rildi: ${pct}%` : ''}</span>
+    <div class="lesson-head">
+      <div class="lh-top">
+        <span class="eyebrow">${esc(L.module_title || '')}${L.item_no ? ` · ${L.item_no}-dars` : ''}</span>
+        <a class="lh-back" href="#dastur">Dastur ↓</a>
+      </div>
+      <h1 class="lesson-title">${esc(L.title)}</h1>
+      <div class="lh-meta">
+        ${L.duration_sec ? `<span>${fmtDuration(L.duration_sec)}</span>` : ''}
+        <span id="saveState" class="save-state" aria-live="polite">${L.completed ? `${ICON_CHECK} Dars tugatilgan` : L.tracking ? 'Progress avtomatik saqlanadi' : ''}</span>
+        <span class="muted" id="watchPct">${L.tracking && !L.completed ? `Ko'rildi: ${pct}%` : ''}</span>
+      </div>
+      ${L.tracking && !L.completed ? `<p class="lh-cond" id="lhCond"><b>Keyingi dars ochilishi uchun:</b> videoni kamida ${L.threshold}% ko'ring.</p>` : ''}
     </div>
     <section class="panel">
-      <span class="eyebrow">${esc(L.module_title || '')}${L.item_no ? ` · ${L.item_no}-dars` : ''}</span>
-      <h1 class="lesson-title">${esc(L.title)}</h1>
-      <p class="muted small">${L.duration_sec ? fmtDuration(L.duration_sec) + ' · ' : ''}Darsni tugatish uchun videoni oxirigacha ko'ring (${L.threshold}%).</p>
-      ${L.body ? `<div class="lesson-body" style="margin-top:1rem">${textToHTML(L.body)}</div>` : ''}
+      ${L.body ? `<div class="lesson-body">${textToHTML(L.body)}</div>` : '<p class="muted small">Dars videoda.</p>'}
       ${L.attachments?.length ? `<div class="files"><b>Materiallar</b>${L.attachments.map((a, i) => `<button class="btn btn-ghost btn-sm" type="button" data-file="${i}">📄 ${esc(a.name || 'Fayl')}</button>`).join('')}</div>` : ''}
       <div class="lesson-nav" id="lessonNav">${navHTML(L, nextHref)}</div>
     </section>`, id);
@@ -172,6 +178,7 @@ async function showLesson(id) {
 function navHTML(L, nextHref) {
   if (!L.next) return L.completed ? `<a class="btn btn-gold" href="/kabinet/?kurs=${encodeURIComponent(slug)}">Kabinetga qaytish</a>` : '';
   if (nextHref) return `<a class="btn ${L.completed ? 'btn-gold' : 'btn-ghost'}" href="${nextHref}">${L.next.type === 'quiz' ? 'Mavzu testiga o\'tish' : 'Keyingi dars'} →</a>`;
+  if (L.tracking && !L.completed) return '';   // shart videoning ostida bir marta ko'rsatilgan
   return `<span class="muted small">${esc(L.next.lock_reason || 'Keyingi dars shu darsni tugatgach ochiladi')}</span>`;
 }
 
@@ -284,6 +291,7 @@ function attachTracker(v, L) {
         completed = true;
         pctEl.textContent = '';
         state.innerHTML = `${ICON_CHECK} Dars tugadi`;
+        document.getElementById('lhCond')?.remove();
         toast('Ajoyib! Dars tugadi ✓', 'ok');
         await refreshCourse();
         const fresh = await rpc(ctx.client, 'get_lesson', { p_lesson: L.id });
@@ -301,7 +309,7 @@ function attachTracker(v, L) {
 }
 
 function shellSide(container, currentId) {
-  container.innerHTML = `<aside class="learn-side panel" aria-label="Kurs dasturi">
+  container.innerHTML = `<aside class="learn-side panel" id="dastur" aria-label="Kurs dasturi">
     <div class="side-head">
       <a href="/kabinet/?kurs=${encodeURIComponent(cp.course.slug)}" class="muted small">← Mening kursim</a>
       <b>${esc(cp.course.title)}</b>
