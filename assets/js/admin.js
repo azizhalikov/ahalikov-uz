@@ -717,6 +717,25 @@ function importModal() {
   };
 }
 
+async function tgUserPanel(el, uid) {
+  let t;
+  try { t = await rpc(client, 'admin_tg_user', { p_uid: uid }); } catch (e) { el.innerHTML = `<h3>Telegram</h3><div class="muted small">${esc(serverMsg(e))}</div>`; return; }
+  const ST = { joined: '<span class="badge">a\'zo</span>', removed: '<span class="badge gray">chiqqan / chiqarilgan</span>' };
+  el.innerHTML = `<div class="panel-head"><h3>Telegram</h3>${t.telegram_id ? '<button class="btn btn-danger btn-sm" id="tgUnlink" type="button">Telegramni uzish</button>' : ''}</div>
+    ${t.telegram_id ? `<p class="small">Ulangan: ${t.username ? `<a class="link" href="https://t.me/${esc(t.username)}" target="_blank" rel="noopener">@${esc(t.username)}</a>` : 'username yo\'q'} · ID <code>${t.telegram_id}</code>${t.has_topic ? ' · yordam guruhida mavzusi bor' : ''}</p>`
+      : '<p class="small muted">Telegram ulanmagan.</p>'}
+    ${t.chats.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kanal / guruh</th><th>Holat</th><th>Sana</th></tr></thead><tbody>
+      ${t.chats.map((c) => `<tr><td>${c.type === 'channel' ? '📢' : '💬'} ${esc(c.title)}</td><td>${ST[c.status] || esc(c.status)}</td><td>${fmtDate(c.removed_at || c.joined_at, true)}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}
+    <p class="hint">Kursni "Yopish" bilan yopsangiz, bot o'quvchini 1 daqiqa ichida shu kursning kanal va guruhidan o'zi chiqaradi. "Telegramni uzish" esa uni barcha kurs chatlaridan chiqaradi — o'quvchi kabinetdan qayta ulashi mumkin.</p>`;
+  const b = q('#tgUnlink', el);
+  if (b) b.onclick = async () => {
+    if (!confirm('Telegram akkaunt profildan uziladi va bot 1 daqiqada uni barcha kurs kanal/guruhlaridan chiqaradi. Davom etilsinmi?')) return;
+    try { await rpc(client, 'admin_tg_unlink', { p_uid: uid }); toast('Uzildi — bot 1 daqiqada chiqaradi', 'ok'); tgUserPanel(el, uid); }
+    catch (err) { toast(serverMsg(err), 'err'); }
+  };
+}
+
 async function pageStudent(pane, uid) {
   await loadCourses();
   const d = await rpc(client, 'admin_student', { p_uid: uid });
@@ -727,6 +746,7 @@ async function pageStudent(pane, uid) {
     <section class="panel" style="margin-top:10px"><div class="who big">${avatarHTML(p)}<div><h2 style="margin:0">${esc(p.full_name || '—')}</h2>
       <div class="muted small">${esc(p.email)}${p.phone ? ' · ' + esc(p.phone) : ''}${p.telegram_username ? ' · @' + esc(p.telegram_username) : ''} · ro'yxatdan: ${fmtDate(p.created_at)}</div></div></div></section>
 
+    <section class="panel" id="tgUser"><h3>Telegram</h3><div class="muted small">Yuklanmoqda…</div></section>
     <section class="panel"><div class="panel-head"><h3>Kirish huquqlari</h3><button class="btn btn-gold btn-sm" id="grant" type="button">+ Kurs berish</button></div>
       ${d.entitlements.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kurs</th><th>Manba</th><th>Muddat</th><th>Holat</th><th></th></tr></thead><tbody>
       ${d.entitlements.map((e) => `<tr><td>${esc(e.course_title)}</td><td>${esc(e.source)}${e.order ? ` · ${esc(e.order)}` : ''}</td>
@@ -764,6 +784,7 @@ async function pageStudent(pane, uid) {
     try { await rpc(client, 'admin_extend', { p_entitlement: b.dataset.ext, p_days: r.days ? Number(r.days) : null, p_reason: r.reason }); toast('Uzaytirildi', 'ok'); reload(); }
     catch (e) { toast(serverMsg(e), 'err'); }
   }));
+  tgUserPanel(q('#tgUser', pane), uid);
   pane.querySelectorAll('[data-rev]').forEach((b) => (b.onclick = async () => {
     const r = await askReason('Kirishni yopish');
     try { await rpc(client, 'admin_revoke', { p_entitlement: b.dataset.rev, p_reason: r.reason }); toast('Yopildi', 'ok'); reload(); }
