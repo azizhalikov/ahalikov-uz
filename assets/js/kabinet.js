@@ -51,7 +51,17 @@ function heroHTML(cp) {
 
 // ---------- Telegram: kanal, guruh va yordam
 function tgHTML() {
-  if (!tg || !tg.bot) return '';
+  if (!tg) return '';
+  if (!tg.eligible || !tg.bot) {
+    const c = tg.contact_url || 'https://t.me/azcapital_info';
+    return `<section class="panel tg-panel">
+      <div class="tg-ic" aria-hidden="true">${TG_ICON}</div>
+      <div class="tg-body">
+        <h2>Savollaringiz bormi?</h2>
+        <p class="sub">Kurslar, to'lov yoki o'qish bo'yicha menejerimiz Telegram'da javob beradi. Kurs kanali, o'quvchilar guruhi va mentor bilan aloqa kursni sotib olgandan keyin shu yerda ochiladi.</p>
+        <a class="btn btn-ghost" href="${esc(c)}" target="_blank" rel="noopener">💬 @${esc(c.replace(/^.*t\.me\//, ''))} ga yozish</a>
+      </div></section>`;
+  }
   const bot = `https://t.me/${encodeURIComponent(tg.bot)}`;
   if (!tg.linked) {
     return `<section class="panel tg-panel">
@@ -96,7 +106,7 @@ function bindTg() {
     try {
       const r = await rpc(ctx.client, 'tg_link_start');
       location.href = r.url;   // Telegram ilovasi ochiladi → "Start"
-    } catch (err) { toast(err.message?.includes('too_many') ? 'Juda ko\'p urinish. Birozdan keyin qayta bosing.' : serverMsg(err), 'err'); }
+    } catch (err) { toast(err.message?.includes('too_many') ? 'Juda ko\'p urinish. Birozdan keyin qayta bosing.' : err.message?.includes('tg_not_eligible') ? 'Telegram orqali ulanish faqat kurs xaridorlari uchun' : serverMsg(err), 'err'); }
     finally { setTimeout(() => (b.disabled = false), 1500); }
   }));
 }
@@ -145,7 +155,7 @@ function render() {
     render();
     loadTg();
     // Telegram'dan qaytganda holatni yangilash
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tg?.bot) loadTg(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tg?.eligible) loadTg(); });
   } catch (e) {
     console.error(e);
     root.innerHTML = `<div class="empty"><b>Ma'lumotlarni yuklab bo'lmadi</b>${esc(serverMsg(e))}<br><br><button class="btn btn-ghost btn-sm" onclick="location.reload()">Qayta yuklash</button> <a class="btn btn-ghost btn-sm" href="${SUPPORT_URL}" target="_blank" rel="noopener">Yordam</a></div>`;

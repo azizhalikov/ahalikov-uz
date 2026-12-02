@@ -189,7 +189,7 @@ export function renderHeader(profile, active = '') {
   document.getElementById('logoutBtn').onclick = signOut;
 }
 
-export const SUPPORT_URL = 'https://t.me/AhalikovUzBot?start=yordam';
+export const SUPPORT_URL = 'https://t.me/azcapital_info';
 
 /** RPC chaqiruvi: xato bo'lsa Error (message — server kodi) tashlaydi. */
 export async function rpc(client, fn, args = {}) {
