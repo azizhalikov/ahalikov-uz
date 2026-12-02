@@ -1,5 +1,5 @@
 // Ommaviy kurs sahifasi (sotuv sahifasi): /kurs/?c=<slug>
-import { optionalUser, renderHeader, renderGuestHeader, esc, toast, rpc, serverMsg, fmtDuration, textToHTML, isConfigured, ICON_CHECK } from './app.js';
+import { optionalUser, renderHeader, renderGuestHeader, esc, toast, rpc, serverMsg, fmtDuration, textToHTML, isConfigured, ICON_CHECK, SUPPORT_URL } from './app.js';
 
 const root = document.getElementById('root');
 const slug = new URLSearchParams(location.search).get('c') || '';
@@ -83,7 +83,7 @@ function render() {
         </dl>
         ${ctaButton('btn-block')}
         ${p.cta === 'pending' ? '<p class="muted small" style="margin-top:.6rem">To\'lovingiz tekshirilmoqda. Qayta to\'lash shart emas.</p>' : ''}
-        ${p.cta === 'unavailable' ? `<p class="muted small" style="margin-top:.6rem">Onlayn to'lov tez orada yoqiladi. Savollar: <a href="${esc(p.support_url)}" target="_blank" rel="noopener" class="link">Telegram</a></p>` : ''}
+        ${p.cta === 'unavailable' ? `<p class="muted small" style="margin-top:.6rem">Onlayn to'lov tez orada yoqiladi. Savollar: <a href="${esc(p.support_url && !/azizhalikov/i.test(p.support_url) ? p.support_url : SUPPORT_URL)}" target="_blank" rel="noopener" class="link">Telegram</a></p>` : ''}
         ${firstFree && !p.access ? `<a class="btn btn-ghost btn-block" style="margin-top:10px" href="${ctx.user ? `/oqish/?c=${encodeURIComponent(p.slug)}&dars=${firstFree.id}` : loginUrl()}">${PLAY} Bepul darsni ko'rish</a>` : ''}
       </aside>
     </div>
