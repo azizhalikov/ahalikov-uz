@@ -48,6 +48,17 @@ Edge Function (imzo tekshiruvi) → `process_payment_event(...)` — test provay
 ishlatadi, shuning uchun takror xabar, summa tekshiruvi, refund va solishtirish allaqachon sinovdan o'tgan.
 So'ng Admin → Sozlamalar → To'lov rejimi: **Real**.
 
+#### Paylov (ulangan provayder)
+1. Supabase SQL Editor'da `migrations/0023_paylov.sql` ni ishga tushiring.
+2. Edge Function: `supabase functions deploy paylov-webhook --no-verify-jwt`
+   (Paylov Supabase JWT yubormaydi — himoya Basic Auth orqali).
+3. Secrets (Supabase → Edge Functions → Secrets): `PAYLOV_CALLBACK_LOGIN`, `PAYLOV_CALLBACK_PASSWORD`
+   — o'zingiz o'ylab topasiz va aynan shularni Paylov kabinetiga callback login/paroli sifatida kiritasiz.
+4. Paylov kabinetida callback manzili: `https://notnclejeygtfdvfjtql.supabase.co/functions/v1/paylov-webhook`
+5. Admin → Sozlamalar → **Paylov merchant ID** (UUID) → Saqlash → To'lov rejimi: **Real**.
+Paylov'ga `account.order_id` = buyurtma raqami, summa tiyinda (`amount_in_tiyin=True`) yuboriladi.
+Paylov API kaliti / partner tokeni repoga yoki chatga yozilmaydi — faqat Supabase Secrets'da.
+
 ### 4. Preview manzil (ixtiyoriy, domen ulanguncha)
 Cloudflare Pages → "Connect to Git" → `azizhalikov/ahalikov-uz` → build buyrug'i yo'q, chiqish papkasi `/`.
 Beriladigan `*.pages.dev` manzilni Supabase → Authentication → URL Configuration → Redirect URLs'ga qo'shing.

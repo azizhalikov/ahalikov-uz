@@ -18,8 +18,18 @@
 <script type="module">
 import { requireUser, renderHeader, rpc, esc, serverMsg, ICON_CHECK, SUPPORT_URL } from '/assets/js/app.js';
 const root = document.getElementById('root');
-const orderId = new URLSearchParams(location.search).get('order');
-let ctx, timer, polls = 0;
+const qs = new URLSearchParams(location.search);
+const orderId = qs.get('order');
+let ctx, timer, polls = 0, goPay = qs.get('go') === '1';
+
+// Real provayder (Paylov): to'lov sahifasiga yo'naltirish
+async function openCheckout() {
+  const url = await rpc(ctx.client, 'checkout_url', { p_order: orderId });
+  if (!url) return false;
+  history.replaceState(null, '', `/tolov/?order=${orderId}`);
+  location.assign(url);
+  return true;
+}
 
 function card(icon, cls, title, text, actions, o) {
   root.innerHTML = `
@@ -55,25 +65,37 @@ async function check() {
       'Hisobingizdan pul yechilmagan. Qayta urinib ko\'rishingiz mumkin.',
       `<button class="btn btn-gold" id="retry" type="button">Qayta urinish</button> <a class="btn btn-ghost" href="/kurs/?c=${encodeURIComponent(o.course_slug)}">Kurs sahifasi</a>`, o);
   }
+  if (o.status === 'pending' && o.provider !== 'test' && goPay) {
+    goPay = false;
+    try { if (await openCheckout()) return card('<div class="spin"></div>', 'wait', 'To\'lov sahifasi ochilmoqda…', 'Sizni to\'lov tizimi sahifasiga yo\'naltiryapmiz.', '', o); }
+    catch (e) { return card('!', 'warn', 'To\'lov sahifasini ochib bo\'lmadi', esc(serverMsg(e)), '<button class="btn btn-gold" id="pay" type="button">Qayta urinish</button>', o); }
+  }
   if (o.status === 'pending') {
     const paidAtProvider = o.provider_reported === 'paid';
     return card('<div class="spin"></div>', 'wait', 'To\'lov tekshirilmoqda',
       (paidAtProvider ? 'To\'lov tizimi pulni qabul qildi, biz tasdiqni kutyapmiz.' : 'To\'lov tizimidan javob kutilmoqda.') +
       ' Odatda bir necha soniya oladi. <b>Qayta to\'lamang</b> — sahifani yopsangiz ham kurs avtomatik ochiladi.',
-      polls > 40 ? '<a class="btn btn-ghost" href="/kabinet/">Kabinetga o\'tish</a>' : '', o);
+      (o.provider !== 'test' ? '<button class="btn btn-ghost" id="pay" type="button">To\'lov sahifasini qayta ochish</button> ' : '') +
+      (polls > 40 ? '<a class="btn btn-ghost" href="/kabinet/">Kabinetga o\'tish</a>' : ''), o);
   }
   clearInterval(timer);
   return card('i', 'warn', 'Buyurtma holati: ' + esc(o.status), 'Batafsil ma\'lumot uchun yordam xizmatiga yozing.', '<a class="btn btn-ghost" href="/kabinet/">Kabinetga</a>', o);
 }
 
 root.addEventListener('click', async (e) => {
+  if (e.target.id === 'pay') {
+    e.target.disabled = true;
+    try { if (!(await openCheckout())) { e.target.disabled = false; check(); } }
+    catch (err) { e.target.disabled = false; alertBox(serverMsg(err)); }
+    return;
+  }
   if (e.target.id !== 'retry') return;
   e.target.disabled = true;
   try {
     const o = await rpc(ctx.client, 'order_status', { p_order: orderId });
     const page = await rpc(ctx.client, 'course_page', { p_slug: o.course_slug });
     const n = await rpc(ctx.client, 'create_order', { p_course: page.id, p_kind: o.kind });
-    location.assign(n.provider === 'test' ? `/tolov/test/?order=${n.id}` : `/tolov/?order=${n.id}`);
+    location.assign(n.provider === 'test' ? `/tolov/test/?order=${n.id}` : `/tolov/?order=${n.id}&go=1`);
   } catch (err) { e.target.disabled = false; alertBox(serverMsg(err)); }
 });
 function alertBox(t) { root.insertAdjacentHTML('afterbegin', `<div class="notice err">${esc(t)}</div>`); }

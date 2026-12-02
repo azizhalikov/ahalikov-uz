@@ -943,6 +943,12 @@ async function pageSettings(pane) {
         <div class="field"><label>Darsni tugatish chegarasi, %</label><input class="input" name="completion_threshold" type="number" min="50" max="100" value="${s.completion_threshold}"></div>
         <div class="field"><label>Sayt manzili (xatlardagi havolalar)</label><input class="input" name="site_url" value="${esc(s.site_url)}"></div>
       </div>
+      <h3 class="sec">Paylov to'lov tizimi</h3>
+      <div class="grid2">
+        <div class="field"><label>Paylov merchant ID (UUID)</label><input class="input" name="paylov_merchant_id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" value="${esc(s.paylov_merchant_id || '')}"></div>
+        <div class="field"><label>Callback manzili (Paylov kabinetiga kiriting)</label><input class="input" readonly value="https://notnclejeygtfdvfjtql.supabase.co/functions/v1/paylov-webhook"></div>
+      </div>
+      <p class="sub">Merchant ID saqlangach "Real" rejim Paylov orqali ishlaydi. Bo'sh qoldirilsa Paylov o'chadi.</p>
       <h3 class="sec">Eslatmalar</h3>
       <div class="grid3">
         <label class="check"><input type="checkbox" name="reminders_enabled" ${s.reminders_enabled ? 'checked' : ''}> O'quv eslatmalari yoqilgan</label>
@@ -960,13 +966,19 @@ async function pageSettings(pane) {
   tgSettings(q('#tgPanel', pane));
   q('#sf', pane).onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;
+    const pm = 'paylov_merchant_id' in s ? f.paylov_merchant_id.value.trim() : '';
+    if (pm && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pm)) return toast('Paylov merchant ID UUID ko\'rinishida bo\'lishi kerak', 'err');
+    const live_provider = !('paylov_merchant_id' in s) ? s.live_provider : pm ? 'paylov' : (s.live_provider === 'paylov' ? null : s.live_provider);
+    const payments_mode = !live_provider && f.payments_mode.value === 'live' ? 'off' : f.payments_mode.value;
     try {
       await db(client.from('app_settings').update({
-        support_url: f.support_url.value.trim() || null, support_email: f.support_email.value.trim() || null, payments_mode: f.payments_mode.value,
+        ...('paylov_merchant_id' in s ? { paylov_merchant_id: pm || null, live_provider } : {}),
+        support_url: f.support_url.value.trim() || null, support_email: f.support_email.value.trim() || null, payments_mode,
         completion_threshold: Number(f.completion_threshold.value), site_url: f.site_url.value.trim(), reminders_enabled: f.reminders_enabled.checked,
         inactivity_days: Number(f.inactivity_days.value), expiry_notice_days: Number(f.expiry_notice_days.value), updated_at: new Date().toISOString(),
       }).eq('id', 1));
       toast('Saqlandi', 'ok');
+      if ((s.live_provider || null) !== live_provider) pageSettings(pane);
     } catch (err) { toast(serverMsg(err), 'err'); }
   };
 }
