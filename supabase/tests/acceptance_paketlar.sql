@@ -216,6 +216,13 @@ select pg_temp.ok((select json_array_length(j->'queue') = 1 and (j->'queue'->0->
                       and (j->'struggles'->>'late-entry')::int = 1 and (j->>'asks_7d')::int = 2 from t_ov),
                   'P11. Admin: navbat, xatolar statistikasi, savollar soni');
 
+select pg_temp.ok((select json_array_length(j->'packages') = 2 and json_array_length(j->'knowledge') >= 1 and (j->>'not_found_7d')::int = 1 from t_ov),
+                  'P11. Admin: paketlar va bilim bazasi soni');
+select public.admin_ustoz_queue_set((select (j->'queue'->0->>'id')::uuid from t_ov), 'answered');
+select pg_temp.ok(json_array_length(public.admin_ustoz_overview()->'queue') = 0, 'P11. Admin savolni «javob berildi» qildi — navbatdan chiqdi');
+select pg_temp.as_user((select vali from ids));
+select pg_temp.ok(pg_temp.raises(format('select public.admin_ustoz_queue_set(%L, %L)', gen_random_uuid(), 'answered'), ''), 'P11. O''quvchi navbatni o''zgartira olmaydi');
+
 -- ------------------------------------------------------------------ 12. options.uz KODLARI
 reset role;
 update public.app_settings set optionsuz_codes_enabled = true;
