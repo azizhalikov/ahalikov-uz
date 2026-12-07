@@ -4,7 +4,7 @@ import { optionalUser, renderHeader, renderGuestHeader, esc, toast, rpc, serverM
 const root = document.getElementById('root');
 const slug = new URLSearchParams(location.search).get('c') || '';
 const here = () => location.pathname + location.search;
-let ctx, page;
+let ctx, page, pkg = null;  // pkg — paket bo'lsa uning tarkibi (package_info)
 
 const LOCK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
 const PLAY = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
@@ -68,7 +68,7 @@ function render() {
         <h1 class="course-title">${esc(p.title)}</h1>
         ${p.subtitle ? `<p class="lead-text">${esc(p.subtitle)}</p>` : ''}
         <div class="row-gap muted small" style="margin-top:1rem">
-          ${p.lessons ? `<span>${p.lessons} ta video dars</span>` : '<span>Darslar tayyorlanmoqda</span>'}
+          ${pkg ? `<span>Paket · ${pkg.courses.length} ta kurs</span>${pkg.ai_ustoz ? '<span>· AI Ustoz</span>' : ''}` : p.lessons ? `<span>${p.lessons} ta video dars</span>` : '<span>Darslar tayyorlanmoqda</span>'}
           ${p.duration_sec ? `<span>· ${fmtDuration(p.duration_sec)}</span>` : ''}
           ${p.certificate_enabled ? '<span>· Sertifikat</span>' : ''}
         </div>
@@ -82,6 +82,8 @@ function render() {
           ${p.access ? `<dt>Sizda ochiq</dt><dd>${p.access.expires_at ? esc(p.access.expires_text) + ' gacha' : 'Doimiy'}</dd>` : ''}
         </dl>
         ${ctaButton('btn-block')}
+        ${pkg?.upgrade?.available && p.cta !== 'enter' ? `<button class="btn btn-ghost btn-block" style="margin-top:10px" type="button" data-cta="upgrade">«${esc(pkg.upgrade.from_title)}» dan o'tish — ${esc(pkg.upgrade.price_text)}</button>
+          <p class="muted small" style="margin-top:.4rem">Sizda «${esc(pkg.upgrade.from_title)}» bor: faqat farqini to'laysiz, muddat o'sha paket bilan bir kunda tugaydi.</p>` : ''}
         ${p.cta === 'pending' ? '<p class="muted small" style="margin-top:.6rem">To\'lovingiz tekshirilmoqda. Qayta to\'lash shart emas.</p>' : ''}
         ${p.cta === 'unavailable' ? `<p class="muted small" style="margin-top:.6rem">Onlayn to'lov tez orada yoqiladi. Savollar: <a href="${esc(p.support_url && !/azizhalikov/i.test(p.support_url) ? p.support_url : SUPPORT_URL)}" target="_blank" rel="noopener" class="link">Telegram</a></p>` : ''}
         ${firstFree && !p.access ? `<a class="btn btn-ghost btn-block" style="margin-top:10px" href="${ctx.user ? `/oqish/?c=${encodeURIComponent(p.slug)}&dars=${firstFree.id}` : loginUrl()}">${PLAY} Bepul darsni ko'rish</a>` : ''}
@@ -92,7 +94,12 @@ function render() {
       ${p.description ? `<section class="panel"><h2>Kurs haqida</h2><div class="lesson-body">${textToHTML(p.description)}</div></section>` : ''}
       ${audHTML()}
       ${out.length ? `<section class="panel"><h2>Kurs oxirida siz</h2><ul class="ticks">${out.map((x) => `<li>${ICON_CHECK}<span>${esc(x)}</span></li>`).join('')}</ul></section>` : ''}
-      <section class="panel">
+      ${pkg ? `<section class="panel"><h2>Paket tarkibi</h2>
+        <ul class="ticks">${pkg.courses.map((k) => `<li>${ICON_CHECK}<span><a class="link" href="/kurs/?c=${encodeURIComponent(k.slug)}">${esc(k.title)}</a>${k.subtitle ? ` <span class="muted small">— ${esc(k.subtitle)}</span>` : ''}</span></li>`).join('')}
+          ${pkg.ai_ustoz ? `<li>${ICON_CHECK}<span><b>AI Ustoz</b> <span class="muted small">— savollaringizga faqat shu paketdagi darslar asosida javob beradi; Replay mashqlari, jurnal va savdo hisobi tahlili</span></span></li>` : ''}
+          ${pkg.gives_optionsuz ? `<li>${ICON_CHECK}<span><b>options.uz'dan foydalanish huquqi</b> <span class="muted small">— kabinetingizda kirish kodi beriladi</span></span></li>` : ''}
+        </ul></section>` : ''}
+      ${pkg ? '' : `<section class="panel">
         <h2>Dars dasturi</h2>
         ${p.syllabus.length ? p.syllabus.map((m, i) => `
           <details class="syl-mod" ${i === 0 ? 'open' : ''}>
@@ -105,7 +112,7 @@ function render() {
                 ${it.duration_sec ? `<span class="muted small">${fmtDuration(it.duration_sec)}</span>` : ''}
               </li>`).join('')}</ul>
           </details>`).join('') : '<div class="empty">Dastur tez orada e\'lon qilinadi.</div>'}
-      </section>
+      </section>`}
     </div>
     <div class="sticky-cta">
       <div><b>${esc(priceText)}</b><span class="muted small">${accessText}</span></div>
@@ -119,14 +126,14 @@ async function act(cta, btn) {
   const c = ctx.client;
   btn.disabled = true;
   try {
-    if (cta === 'enter') return location.assign(`/oqish/?c=${encodeURIComponent(page.slug)}`);
+    if (cta === 'enter') return location.assign(pkg ? '/kabinet/' : `/oqish/?c=${encodeURIComponent(page.slug)}`);
     if (cta === 'pending') return location.assign(`/tolov/?order=${page.pending_order}`);
     if (cta === 'free') {
       await rpc(c, 'enroll_free', { p_course: page.id });
       return location.assign(`/oqish/?c=${encodeURIComponent(page.slug)}`);
     }
-    if (cta === 'buy' || cta === 'renew') {
-      const order = await rpc(c, 'create_order', { p_course: page.id, p_kind: cta === 'renew' ? 'renewal' : 'purchase' });
+    if (cta === 'buy' || cta === 'renew' || cta === 'upgrade') {
+      const order = await rpc(c, 'create_order', { p_course: page.id, p_kind: cta === 'renew' ? 'renewal' : cta === 'upgrade' ? 'upgrade' : 'purchase' });
       if (order.provider === 'test') return location.assign(`/tolov/test/?order=${order.id}`);
       return location.assign(`/tolov/?order=${order.id}&go=1`);
     }
@@ -151,6 +158,7 @@ async function act(cta, btn) {
     if (!/^[a-z0-9-]+$/.test(slug)) return notFound();
     page = await rpc(ctx.client, 'course_page', { p_slug: slug });
     if (!page) return notFound();
+    pkg = await rpc(ctx.client, 'package_info', { p_slug: slug }).catch(() => null);
     document.title = `${page.title} — Aziz Halikov`;
     document.querySelector('meta[name=description]')?.setAttribute('content', (page.subtitle || page.title).slice(0, 160));
     render();

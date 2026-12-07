@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Pool } = require('pg');
-const pool = new Pool({ host: '/tmp', port: 55432, user: 'postgres', database: 'postgres', max: 20 });
+const pool = new Pool({ host: process.env.PGHOST || '/tmp', port: Number(process.env.PGPORT || 55432), user: 'postgres', database: process.env.PGDATABASE || 'postgres', max: 20 });
 const STORE = process.env.STORE || require('path').join(__dirname, 'storage');
 
 const FK = {
@@ -189,11 +189,12 @@ const server = http.createServer(async (req, res) => {
     const single = (req.headers.accept || '').includes('vnd.pgrst.object');
     const prefer = req.headers.prefer || '';
     const returnRep = prefer.includes('return=representation');
-    const toPg = (v) => (v !== null && typeof v === 'object' && !(Array.isArray(v) && v.every((x) => typeof x !== 'object')) ? JSON.stringify(v) : v);
+    // jsonb parametrlar (p_items) bo'sh massiv bo'lsa ham JSON bo'lib ketishi kerak
+const toPg = (v, k) => (v !== null && typeof v === 'object' && (k === 'p_items' || !(Array.isArray(v) && v.every((x) => typeof x !== 'object'))) ? JSON.stringify(v) : v);
     if (m[1]) {
       const args = body ? JSON.parse(body) : {};
       const keys = Object.keys(args);
-      const r = await withRole(req, (c) => c.query(`select * from public.${ident(m[2])}(${keys.map((k, i) => `${ident(k)} => $${i + 1}`).join(',')})`, keys.map((k) => toPg(args[k]))));
+      const r = await withRole(req, (c) => c.query(`select * from public.${ident(m[2])}(${keys.map((k, i) => `${ident(k)} => $${i + 1}`).join(',')})`, keys.map((k) => toPg(args[k], k))));
       if (r.fields.length === 1 && r.fields[0].name === m[2]) return send(200, r.rows[0][m[2]]);
       return send(200, r.rows);
     }

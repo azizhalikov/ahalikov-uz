@@ -17,6 +17,19 @@ Aziz Halikovning o'zbek tilidagi ta'lim platformasi: kurs sahifasi → ro'yxatda
 **Muhim tamoyil:** to'lov, kirish huquqi, darslarni ochish, progress, test bali va bitiruv — hammasi
 **serverda** (Postgres funksiyalari) hal qilinadi. Brauzer faqat so'rov yuboradi; uni chetlab o'tib bo'lmaydi.
 
+## Paketlar va AI Ustoz (prototip, 0024–0025)
+
+| Qism | Nima |
+|---|---|
+| Paket | `courses.kind = 'package'` + `package_courses`. To'lov yo'li o'zgarmagan; paket huquqi paketdagi har bir kursga «farzand» huquq yozadi (holati va muddati bir xil, trigger orqali). |
+| Yo'nalish | `courses.track` = `ax` / `stocks` / `options` / `free`. AI Ustoz ruxsati faol huquqlardan hisoblanadi — alohida saqlanmaydi. |
+| Paketga o'tish | `create_order(p_kind => 'upgrade')`: narx `upgrade_price_minor`, muddat — eski paketning qolgan muddati. |
+| AI Ustoz | `/ustoz/` — `halikov-ai-ustoz` reposidan yig'iladi (`npm run build:ahalikov` → `scripts/copy-to-ahalikov.sh`). Bilim parchalari faqat bazadan (`ustoz_knowledge`), o'quvchiga ochiq yo'nalishlar bo'yicha. |
+| options.uz kodi | `optionsuz_codes` + `app_settings.optionsuz_codes_enabled` (hozir **o'chiq** — MChJ ↔ AZCAPITAL LLC hisob-kitobi hal bo'lguncha). |
+
+Narxlar shartli (3 mln / 6 mln so'm, 12 oy), paketlar `draft` — saytda ko'rinmaydi. Arxitektura:
+`halikov-ai-ustoz/docs/arxitektura.md`.
+
 ## Sahifalar
 
 | Manzil | Vazifa |
@@ -29,6 +42,7 @@ Aziz Halikovning o'zbek tilidagi ta'lim platformasi: kurs sahifasi → ro'yxatda
 | `/oqish/?c=&dars=|test=` | Video pleyer + dastur, mavzu testlari |
 | `/profil/` | Ma'lumotlar, eslatmalar, xaridlar tarixi, qayta ta'lim arizasi |
 | `/admin/` | Kurslar · O'quvchilar · Sotuvlar (+ Sozlamalar profil menyusida) |
+| `/ustoz/` | AI Ustoz (paket bilan ochiladi): Bugun, Darslar, Replay, Jurnal, Hisobim, savol |
 
 ## Fayllar
 

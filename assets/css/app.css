@@ -460,3 +460,8 @@ button.link{background:none;border:0;padding:0;cursor:pointer;color:var(--ink-2)
 .tg-steps code{background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px}
 #tgBox .tg-panel{margin-bottom:20px}
 @media (max-width:600px){.tg-ic{display:none}.tg-chats li{flex-direction:column;align-items:flex-start}}
+
+/* AI Ustoz bloki (kabinet) */
+.ustoz-panel .panel-head{align-items:center}
+.code-box{margin-top:.8rem;padding:.8rem 1rem;border:1px dashed rgba(212,168,67,.45);border-radius:12px;background:var(--gold-dim)}
+.code-box .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:var(--gold-soft)}

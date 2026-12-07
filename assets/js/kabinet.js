@@ -1,5 +1,5 @@
 // O'quvchi kabineti: bitta asosiy tugma (server holatiga qarab), progress va dastur.
-import { requireUser, renderHeader, esc, rpc, serverMsg, toast, fmtTime, SUPPORT_URL } from './app.js';
+import { requireUser, renderHeader, esc, rpc, serverMsg, toast, fmtTime, fmtDate, SUPPORT_URL } from './app.js';
 import { itemHref, syllabusHTML } from './syllabus.js';
 
 const root = document.getElementById('root');
@@ -111,6 +111,20 @@ function bindTg() {
   }));
 }
 
+// AI Ustoz va paketlar bloki (0024): AI Ustoz paket bilan ochiladi; Paket 2 da options.uz kodi
+function ustozHTML() {
+  const u = dash.ustoz, pk = dash.packages || [], code = dash.optionsuz_code;
+  if (!u?.enabled && !pk.length) return '';
+  return `<section class="panel ustoz-panel">
+    <div class="panel-head"><div><h2>AI Ustoz</h2>
+      <p class="sub">${pk.length ? pk.map((x) => `${esc(x.title)}${x.expires_at ? ` · ${esc(fmtDate(x.expires_at))} gacha` : ''}`).join(' · ') : ''}</p></div>
+      ${u?.enabled ? '<a class="btn btn-gold btn-sm" href="/ustoz/">AI Ustozni ochish</a>' : ''}</div>
+    <p class="muted small">Replay mashqlari, jurnal, savdo hisobi tahlili va savollaringizga ${u?.tracks?.includes('options') ? 'AX, Stocks va Options' : 'AX'} darslari asosida javob.</p>
+    ${code ? `<div class="code-box"><span class="muted small">options.uz kirish kodi (${esc(code.plan)}, ${code.months} oy):</span> <b class="mono">${esc(code.code)}</b>
+      <p class="muted small">options.uz'da ro'yxatdan o'tib, shu kodni kiriting.</p></div>` : ''}
+  </section>`;
+}
+
 function render() {
   if (!dash.courses.length) {
     root.innerHTML = `
@@ -130,6 +144,7 @@ function render() {
       ${dash.courses.map((c) => `<a href="?kurs=${encodeURIComponent(c.course.slug)}" class="pill ${c === current ? 'on' : ''}" ${c === current ? 'aria-current="page"' : ''}>${esc(c.course.title)} <span class="muted">${c.percent}%</span></a>`).join('')}
     </nav>` : ''}
     ${heroHTML(current)}
+    ${ustozHTML()}
     <div id="tgBox">${tgHTML()}</div>
     <section class="panel">
       <div class="panel-head"><div><h2>Kurs dasturi</h2><p class="sub">Har bir dars oldingisini tugatgach ochiladi.</p></div></div>
