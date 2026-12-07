@@ -102,6 +102,12 @@ select pg_temp.ok(pg_temp.raises($$select public.ustoz_log_ask('salom', 'bugun',
 select pg_temp.ok(pg_temp.raises(format('select public.create_order(%L, %L)', (select p2 from ids), 'upgrade'), 'upgrade_unavailable'),
                   'P3. Paket 1 siz Paket 2 ga o''tish taklifi yo''q');
 
+reset role;
+insert into public.entitlements (user_id, course_id, source) select (select guli from ids), (select opt from ids), 'admin';
+set role authenticated;
+select pg_temp.as_user((select guli from ids));
+select pg_temp.ok((public.ustoz_status()->>'enabled')::boolean = false, 'P3. Paketsiz alohida olingan option kursi AI Ustozni ochmaydi');
+
 -- ------------------------------------------------------------------ 4. PAKET 2 XARIDI (Vali)
 select pg_temp.as_user((select vali from ids));
 create temp table t_v as select public.create_order((select p2 from ids)) j;

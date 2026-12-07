@@ -555,3 +555,16 @@ select '0f000000-0000-4000-8000-0000000000a2'::uuid, c.id, x.pos
   from (values ('ax-tizimi', 1), ('aqsh-aksiyalari-asoslari', 2), ('option-start', 3), ('options-uz-dan-foydalanish', 4)) x(slug, pos)
   join public.courses c on c.slug = x.slug
 on conflict do nothing;
+
+-- ------------------------------------------------------------------ 9. HUQUQLAR (0022 qo'llanmagan bazada ham to'g'ri)
+-- Yangi funksiyalar mehmonga (anon) yopiq, faqat kirgan foydalanuvchiga ochiq; package_info — hammaga.
+do $$ declare f text; begin
+  foreach f in array array[
+    'public.ustoz_status()', 'public.ustoz_knowledge()', 'public.ustoz_log_ask(text, text, boolean, text)',
+    'public.ustoz_sync(jsonb)', 'public.ustoz_account_get()', 'public.ustoz_account_put(jsonb)',
+    'public.admin_ustoz_overview()', 'public.admin_optionsuz_import(text[], text, integer, text)', 'public.my_dashboard()'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+grant execute on function public.package_info(text) to anon, authenticated;
